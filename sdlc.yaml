@@ -1,0 +1,70 @@
+# The work item lifecycle's settings for this repo (schema sdlc.settings/1): who works on it, whether it has review, where
+# its local checks run, the checks an agent runs before review or merge and records on the work item ("checked
+# locally"), and where its end-to-end suite and nightly full run live. Lifecycle v1 trusts these local runs: CI runs no
+# tests, nothing is signed, and the nightly full run on main is the backstop.
+# Each check is a mode of scripts/ci.sh, the one definition of every step, so nothing is defined twice:
+# `scripts/ci.sh --only "<step>"` runs one step, and `scripts/ci.sh` alone runs them all.
+# The branch (wi/<work item id>) and the commit trailer (Work-Item: <id>) are fixed by the commit contract, not set here.
+schema: sdlc.settings/1
+repo: 910-software-solutions/lathe
+project: 01a23fee-b6fc-75f2-bd0f-e233dacfb3e0
+engineer: lathe
+review: required
+reviewer: lathe-reviewer
+# Lathe ships as a release: release-please tags it and publishes it on GitHub.
+go_live: release
+merge: squash
+# The agent runs the local checks in its own workspace. The checker passes each check SDLC_BRANCH, SDLC_BASE and
+# SDLC_TITLE, which the commits and title checks read.
+checks_run_in: workspace
+setup: scripts/ci.sh --only "Node 26" --only Install
+# Checked locally (lifecycle v1): where DuckDB runs natively, every check below passes (scripts/ci.sh). On a host whose
+# CPU lacks AVX2, where DuckDB 2 does not run, a quick local run of the checks touched by the change passes (types,
+# knip, lathe check and the unit tests related to the changed files, on a copy with DuckDB 1.4.5), with the full suite
+# nightly: the nightly full run on GitHub (nightly.yml) is the backstop for every check.
+checks:
+  - id: commits
+    run: scripts/ci.sh --only Commits
+    timeout: 2m
+  - id: title
+    run: scripts/ci.sh --only "Squash title"
+    timeout: 2m
+  - id: lathe-types
+    run: scripts/ci.sh --only "Lathe types"
+    timeout: 10m
+  - id: app-types
+    run: scripts/ci.sh --only "App types"
+    timeout: 10m
+  - id: desktop-types
+    run: scripts/ci.sh --only "Desktop types"
+    timeout: 10m
+  - id: tool-library-types
+    run: scripts/ci.sh --only "Tool Library types"
+    timeout: 10m
+  - id: knip
+    run: scripts/ci.sh --only Knip
+    timeout: 10m
+  - id: lathe-tests
+    run: scripts/ci.sh --only "Lathe tests"
+    timeout: 40m
+  - id: app-tests
+    run: scripts/ci.sh --only "App tests"
+    timeout: 20m
+  - id: desktop-tests
+    run: scripts/ci.sh --only "Desktop tests"
+    timeout: 10m
+  - id: tool-library-tests
+    run: scripts/ci.sh --only "Tool Library tests"
+    timeout: 10m
+  - id: lathe-check
+    run: scripts/ci.sh --only "lathe check"
+    timeout: 10m
+# The browser batch (stability, accessibility and phone suites): nightly on its own schedule, by hand, and on each new
+# release, which release-please.yml starts on the release's tag. It never gates.
+e2e:
+  run: scripts/ci.sh --browser
+  workflow: .github/workflows/e2e.yml
+  job: e2e
+  runs: [nightly, release, manual]
+nightly:
+  workflow: .github/workflows/nightly.yml

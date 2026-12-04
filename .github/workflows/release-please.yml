@@ -1,8 +1,11 @@
 # Keeps a release PR open on main (the version bump and CHANGELOG.md, grouped by commit type, from commits anywhere in the repo); merging it tags
 # the release and publishes it on GitHub. Its settings are release-please-config.json and .release-please-manifest.json.
-# release-please runs with a token from the GitHub App lathe-release, not the default Actions token: pull requests opened with the default
-# token start no workflows, so the gate, dco and pr-title checks the main ruleset requires would never run on the release PR.
-# The App's bot signs off the release commit itself ("signoff" in the config) so the dco check passes. Nothing is published to npm.
+# release-please uses the built-in Actions token (no App, no secrets), with the explicit permissions below; the org's default token
+# is read-only and the repo allows Actions to open pull requests. A pull request opened with this token starts no workflows,
+# which is fine here: CI runs nothing on pull requests (local checks, nightly full run). A release published with it starts
+# none either, so when a release is created this workflow calls the browser batch (e2e.yml) on the release's tag itself;
+# it never gates the release. The release commit is signed off by the Actions bot ("signoff" in the config). Nothing is
+# published to npm.
 name: release-please
 
 on:
@@ -16,16 +19,24 @@ permissions:
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      # actions/create-github-app-token v3.4.0, pinned by commit.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
-        id: app-token
-        with:
-          app-id: ${{ secrets.RELEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
       # googleapis/release-please-action v5.0.0, pinned by commit.
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7
+      - id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7
         with:
-          token: ${{ steps.app-token.outputs.token }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  # The browser batch on each new release, which the release itself can't start (see above). Never a gate.
+  e2e:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/e2e.yml
+    with:
+      ref: ${{ needs.release-please.outputs.tag_name }}
