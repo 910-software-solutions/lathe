@@ -1,2 +1,2 @@
-# Every change needs the maintainer's approval: the ruleset on main requires a code-owner review.
+# The maintainer owns every path. Every change is reviewed by Lathe's reviewer before it merges (CONTRIBUTING.md).
 * @Jared4Robertson

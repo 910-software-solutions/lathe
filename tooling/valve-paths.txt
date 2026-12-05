@@ -1,0 +1,42 @@
+# Safety valves: the changes that must keep the reviewer's pass (lathe-reviewer) even if Lathe's review is ever relaxed
+# (sdlc.yaml's review: skip). Lathe reviews every change today, so this list records what must stay reviewed, which is
+# what a change must never weaken in itself: the local checks agents run and record before review or merge, and the
+# nightly full run that backs them up.
+# The lifecycle's permanent valve paths (5 Dec decision) are sdlc.yaml, .github/workflows/**, .github/actions/** and
+# .github/sdlc/**, in every repo: a repo may add paths but never remove these. Lathe adds the rest below.
+# Nothing enforces this list yet: the merge queue reads only a repo's .github/queue.yml, which Lathe does not have, and
+# never this file. When Lathe joins the merge queue, its queue.yml mirrors this list.
+# Same format as the work tracker's own list.
+#
+# [paths]   a changed path (added, changed, deleted or renamed away) that starts with a line ending in "/", equals a
+#           line, or matches a line with * or ? (shell pattern on the whole path; * also matches /).
+
+[paths]
+# The lifecycle's settings: the local checks, where they run, the reviewer
+sdlc.yaml
+# The permanent valve paths: the nightly full run, the browser batch and release-please, their actions, and the
+# lifecycle's files under .github
+.github/workflows/
+.github/actions/
+.github/sdlc/
+# Who owns what
+.github/CODEOWNERS
+# The one definition of every local check (it enforces Node 26 itself)
+scripts/ci.sh
+# The Node version the nightly and e2e workflows install
+.nvmrc
+# What each check installs and covers, in every package, new ones included: scripts and locked dependencies, Knip's
+# ignores, the type checks' strictness and files, the tests vitest runs, and lathe check's settings (strictness and the
+# accepted warnings count)
+*package.json
+*package-lock.json
+*knip.json
+*tsconfig*.json
+*vitest.config.ts
+*vite.config.ts
+*lathe.config.json
+# The work item, sign-off and title checks, and the git hooks that run the title check
+lathe/scripts/check-commits.ts
+.githooks/
+# This list
+tooling/valve-paths.txt

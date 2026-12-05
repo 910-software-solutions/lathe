@@ -17,19 +17,27 @@ Thank you for helping. This page says how a change gets from your branch onto `m
 
   The hook checks a squash commit's title on `main`; the merge driver merges the data files row by row (see the [package README](lathe/README.md#the-merge-driver)).
 
-## One branch per change
+## One work item, one branch
 
-Make each change on its own branch from `main`, and open one pull request for it. Keep a branch to one change: a fix and an unrelated cleanup are two branches.
-
-## Sign off every commit (DCO)
-
-Every commit must carry a `Signed-off-by:` line with your name and email, matching the commit's author. It certifies the [Developer Certificate of Origin](https://developercertificate.org): that you wrote the change, or otherwise have the right to submit it under the project's license. Git adds the line for you:
+Each change is one **work item**, tracked from the ask to its release. It is made on its own branch, named `wi/` and the work item's full ID (a lowercase UUID, and nothing after it):
 
 ```sh
-git commit -s -m "Explain what changed"
+git switch -c wi/01a23f60-1111-7aaa-8bbb-0123456789ab main
 ```
 
-To sign off commits you already made on your branch, run `git rebase --signoff main`. The [dco workflow](.github/workflows/dco.yml) checks every commit of a pull request with [scripts/check-dco.sh](scripts/check-dco.sh), which you can run yourself: `scripts/check-dco.sh main HEAD`.
+If you contribute from outside the project, a maintainer opens the work item for your change and gives you its ID.
+
+Keep a branch to one change: a fix and an unrelated cleanup are two work items. Changes reach `main` through the merge queue, not by pull requests: it combines the branches that are ready into a batch on its own branch (`conveyor-build/batch-<n>`, then `conveyor/batch-<n>`), checks the batch, and squash-merges each work item onto `main`. The one exception, until the merge queue handles releases, is release-please's release pull request (see the README).
+
+## Name the work item and sign off every commit
+
+Every commit on the branch ends with a `Work-Item:` trailer naming its work item (until the merge queue writes that trailer on `main`, the full ID in the commit's subject also counts), and a `Signed-off-by:` line with your name and email, matching the commit's author. The sign-off certifies the [Developer Certificate of Origin](https://developercertificate.org): that you wrote the change, or otherwise have the right to submit it under the project's license. Git adds both for you:
+
+```sh
+git commit -s --trailer "Work-Item: 01a23f60-1111-7aaa-8bbb-0123456789ab" -m "Explain what changed"
+```
+
+To sign off commits you already made on your branch, run `git rebase --signoff main`. The Commits step of `scripts/ci.sh` checks the branch's name and every commit it adds, which must name the branch's own work item, with [lathe/scripts/check-commits.ts](lathe/scripts/check-commits.ts).
 
 ## Change the spec only through its commands
 
@@ -39,17 +47,21 @@ Specs name roles (Owner, Reader, Agent), never people. Nothing in the repository
 
 ## Run the checks
 
-[scripts/ci.sh](scripts/ci.sh) runs the merge gate, the same one the [ci workflow](.github/workflows/ci.yml) runs on every pull request: types, knip, every package's unit tests and `lathe check`. It exits non-zero if any step failed and writes a summary to `ci-result.md`.
+[scripts/ci.sh](scripts/ci.sh) runs the local checks: the branch's commits, the squash title, types, knip, every package's unit tests and `lathe check`. It exits non-zero if any step failed and writes a summary to `ci-result.md`; `--only "<step>"` runs one step, and a name that matches no step fails.
 
 ```sh
 scripts/ci.sh --title "fix(graph): a node keeps its place when its title changes"
 ```
 
-The browser suites (`scripts/ci.sh --browser`: stability, accessibility and phone layout) run on `main` after a merge, not on pull requests. If your change touches the web app, add or update the scenarios they need.
+[sdlc.yaml](sdlc.yaml) lists these checks for the work item lifecycle. In its first version, the lifecycle trusts local runs: before a work item goes to review, and again before it merges, run every local check on the branch and record the result on the work item as **checked locally**. Where DuckDB runs natively, checked locally means `scripts/ci.sh` passes. On a host whose CPU lacks AVX2, where DuckDB 2 does not run, it means a quick local run of the checks touched by the change passes (types, knip, `lathe check`, and the unit tests related to the changed files, on a copy of the branch with DuckDB 1.4.5), with the full suite nightly. Nothing is signed, and CI runs no tests or checks on pull requests or pushes to `main`: the only workflow that runs on a push to `main` is release-please.
 
-## The pull request title is the squash commit
+The backstop is the [nightly workflow](.github/workflows/nightly.yml): every night, and by hand, it runs every local check (`scripts/ci.sh`) on `main` and fails when any of them is red. The browser suites (`scripts/ci.sh --browser`: stability, accessibility and phone layout) run on their own nightly schedule and by hand ([e2e workflow](.github/workflows/e2e.yml)), and on each new release, which release-please starts on the release's tag; they never gate anything. If your change touches the web app, add or update the scenarios they need.
 
-Each pull request lands on `main` as **one squash commit**, titled with the pull request's title, so the title must carry a [Conventional Commits](https://www.conventionalcommits.org) type:
+A change to a safety-valve path in [tooling/valve-paths.txt](tooling/valve-paths.txt) (`sdlc.yaml`, the workflows, actions and sdlc files under `.github/`, the git hooks, `scripts/ci.sh`, what the checks install and run, the commit checks and that list itself) needs the reviewer's pass even if review is ever relaxed. Lathe reviews every change today, so the list records what must stay reviewed; the merge queue does not read it yet.
+
+## The squash commit's title
+
+Each work item lands on `main` as **one squash commit**, titled with the work item's title, so the work item's title must carry a [Conventional Commits](https://www.conventionalcommits.org) type; the squash commit's trailers name the work item:
 
 ```
 type(scope)!: summary
@@ -59,7 +71,7 @@ type(scope)!: summary
 - **scope** (optional): the domain or area in lowercase, such as `journeys`, `graph` or `server`.
 - **`!`** marks a breaking change.
 
-Commits on your branch can be titled freely. The [pr-title workflow](.github/workflows/pr-title.yml) checks the title, and `scripts/ci.sh --title "<title>"` checks it locally. Release notes are grouped by these types.
+Commit titles on your branch can be free-form. The title check among the local checks reads the work item's title (or `scripts/ci.sh --title "<title>"`), and the commit-msg hook checks it on `main`. Release notes are grouped by these types.
 
 ## Style
 

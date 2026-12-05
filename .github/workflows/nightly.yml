@@ -1,0 +1,51 @@
+# The nightly full run, at 03:17 UTC and by hand, on main: every local check (scripts/ci.sh). Lifecycle v1 trusts the
+# local runs agents record on each work item before review or merge, and CI runs no tests; this run is the backstop,
+# and it fails when any local check is red on main. The browser batch has its own schedule (e2e.yml) and never gates.
+# ci-result.md and the logs are kept as an artifact. Reads only, and uses no secret.
+name: nightly
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    # The backstop is for main: a run by hand on another branch does nothing.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout v7.0.1, pinned by commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # actions/setup-node v7.1.0, pinned by commit.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            lathe/package-lock.json
+            app/package-lock.json
+            desktop/package-lock.json
+            examples/tool-library/package-lock.json
+      - run: scripts/ci.sh
+      - if: always()
+        run: cat ci-result.md >> "$GITHUB_STEP_SUMMARY"
+      # actions/upload-artifact v7.0.2, pinned by commit.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: nightly-checks
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            ci-result.md
+            ci-logs/
