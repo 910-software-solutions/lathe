@@ -1,5 +1,12 @@
 # Changelog
 
+## [11.1.0](https://github.com/910-software-solutions/lathe/compare/v11.0.0...v11.1.0) (2026-12-05)
+
+
+### Features
+
+* **app:** a product opens on its Dashboard ([#29](https://github.com/910-software-solutions/lathe/issues/29)) ([5accc66](https://github.com/910-software-solutions/lathe/commit/5accc6654d2c6ff06339505ad670530296f45e35))
+
 ## [11.0.0](https://github.com/Jared4Robertson/lathe/compare/v10.0.0...v11.0.0) (2026-11-25)
 
 
