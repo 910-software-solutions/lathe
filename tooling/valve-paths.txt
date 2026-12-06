@@ -23,6 +23,8 @@ sdlc.yaml
 .github/CODEOWNERS
 # The one definition of every local check (it enforces Node 26 itself)
 scripts/ci.sh
+# What the nightly fallback runs with actions: write
+scripts/nightly-due.sh
 # The Node version the nightly and e2e workflows install
 .nvmrc
 # What each check installs and covers, in every package, new ones included: scripts and locked dependencies, Knip's

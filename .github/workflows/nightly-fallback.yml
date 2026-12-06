@@ -1,0 +1,46 @@
+# Starts the nightly full run (nightly.yml) and the browser batch (e2e.yml) on main when GitHub skipped their schedule.
+# GitHub's schedule runs hours late or not at all: on this repo's first night neither the 03:17 UTC nightly nor the
+# 04:17 UTC browser batch started. Twice a day this asks, for each of the two, whether it ran on main in the last 20
+# hours; if not, it starts one (scripts/nightly-due.sh, tested by scripts/nightly-due_test.sh). These slots can be late
+# too: two give two chances. A scheduled run that comes later still runs; that costs one extra run, never a missed one.
+# Uses no secret. The built-in token gets actions: write on this one job, which allows listing, starting and cancelling
+# this repo's workflow runs; the script only lists runs and starts nightly.yml or e2e.yml on main.
+name: nightly-fallback
+
+on:
+  schedule:
+    - cron: '47 11 * * *' # 11:47 UTC
+    - cron: '47 19 * * *' # 19:47 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-fallback
+  cancel-in-progress: false
+
+jobs:
+  due:
+    name: Start a missed run
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: write # list nightly.yml's and e2e.yml's runs, and start one
+    strategy:
+      fail-fast: false
+      matrix:
+        workflow: [nightly.yml, e2e.yml]
+    steps:
+      # actions/checkout v7.0.1, pinned by commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Start ${{ matrix.workflow }} on main unless it ran in the last 20 hours
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: ${{ matrix.workflow }}
+        run: scripts/nightly-due.sh

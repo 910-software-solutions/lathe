@@ -59,6 +59,9 @@ checks:
   - id: lathe-check
     run: scripts/ci.sh --only "lathe check"
     timeout: 10m
+  - id: nightly-fallback-test
+    run: scripts/ci.sh --only "Nightly fallback test"
+    timeout: 2m
 # The browser batch (stability, accessibility and phone suites): nightly on its own schedule, by hand, and on each new
 # release, which release-please.yml starts on the release's tag. It never gates.
 e2e:
