@@ -132,6 +132,7 @@ step "App tests" 'npm --prefix app test'
 step "Desktop tests" 'npm --prefix desktop test'
 step "Tool Library tests" 'npm --prefix examples/tool-library test'
 step "lathe check" 'npm --prefix lathe run check'
+step "Nightly fallback test" 'bash scripts/nightly-due_test.sh'
 fi
 # A name --only gave that matched no step ran nothing: refuse it, so a typo or a renamed step never passes unchecked.
 unknown=()
