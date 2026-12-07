@@ -1,0 +1,47 @@
+# The merge queue's policy for this repo (the queue's docs/queue-yml.md, "Work item mode"). The queue reads this file
+# from main only, so a change can't loosen its own policy.
+# Work item mode (lifecycle v1, 5 Dec): the queue lands this repo's work items whose status is Ready to merge (branch
+# wi/<id>, every commit with its Work-Item trailer), not pull requests. A work item counts as checked when the work
+# tracker shows it checked locally on its exact head and tree (work_items.trust). A batch of one already current with
+# main lands on that record with no CI; any other batch (up to batch.max_size items) is published as
+# conveyor/batch-<n> and lands only on a green `batch-test` (.github/workflows/batch-test.yml) on that exact commit; a
+# failure splits the batch. sdlc.yaml's `merge: squash` lands one squash commit per item.
+version: 1
+project: 01a23fee-b6fc-75f2-bd0f-e233dacfb3e0 # the work tracker's "Lathe" project
+dry_run: false
+source: work_items
+work_items:
+  trust: cockpit
+  # batch_check: batch-test # the default name
+batch:
+  max_size: 3
+approval:
+  # Safety valves: a work item that touches one of these paths, or one of the queue's own fixed valves (sdlc.yaml, this
+  # file, .github/workflows/** and actions/**, CODEOWNERS, the valve-list files), lands only on the verdict of the
+  # reviewer sdlc.yaml names (lathe-reviewer, sdlc_verdict) on its exact head; without one it waits. Lathe also
+  # reviews every other change (sdlc.yaml review: required).
+  review: cockpit
+  review_status:
+    # The [paths] of tooling/valve-paths.txt in the queue's glob syntax: "dir/" becomes "dir/**", and a leading "*"
+    # that may span directories becomes "**/". The queue can't read that file, so keep the two the same; this file is
+    # itself a valve, so a change can't drop a path unreviewed.
+    paths:
+      - "sdlc.yaml"
+      - ".github/workflows/**"
+      - ".github/actions/**"
+      - ".github/sdlc/**"
+      - ".github/CODEOWNERS"
+      - ".github/queue.yml"
+      - "scripts/ci.sh"
+      - "scripts/nightly-due.sh"
+      - ".nvmrc"
+      - "**/package.json"
+      - "**/package-lock.json"
+      - "**/knip.json"
+      - "**/tsconfig*.json"
+      - "**/vitest.config.ts"
+      - "**/vite.config.ts"
+      - "**/lathe.config.json"
+      - "lathe/scripts/check-commits.ts"
+      - ".githooks/**"
+      - "tooling/valve-paths.txt"

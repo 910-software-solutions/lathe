@@ -4,8 +4,8 @@
 # nightly full run that backs them up.
 # The lifecycle's permanent valve paths (5 Dec decision) are sdlc.yaml, .github/workflows/**, .github/actions/** and
 # .github/sdlc/**, in every repo: a repo may add paths but never remove these. Lathe adds the rest below.
-# Nothing enforces this list yet: the merge queue reads only a repo's .github/queue.yml, which Lathe does not have, and
-# never this file. When Lathe joins the merge queue, its queue.yml mirrors this list.
+# The merge queue enforces it through .github/queue.yml (approval.review_status.paths), a copy of this list in the
+# queue's glob syntax, since the queue can't read this file: keep the two the same.
 # Same format as the work tracker's own list.
 #
 # [paths]   a changed path (added, changed, deleted or renamed away) that starts with a line ending in "/", equals a
@@ -40,5 +40,7 @@ scripts/nightly-due.sh
 # The work item, sign-off and title checks, and the git hooks that run the title check
 lathe/scripts/check-commits.ts
 .githooks/
+# The merge queue's policy, which copies this list
+.github/queue.yml
 # This list
 tooling/valve-paths.txt

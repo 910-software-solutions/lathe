@@ -27,7 +27,7 @@ git switch -c wi/01a23f60-1111-7aaa-8bbb-0123456789ab main
 
 If you contribute from outside the project, a maintainer opens the work item for your change and gives you its ID.
 
-Keep a branch to one change: a fix and an unrelated cleanup are two work items. Changes reach `main` through the merge queue, not by pull requests: it combines the branches that are ready into a batch on its own branch (`conveyor-build/batch-<n>`, then `conveyor/batch-<n>`), checks the batch, and squash-merges each work item onto `main`. The one exception, until the merge queue handles releases, is release-please's release pull request (see the README).
+Keep a branch to one change: a fix and an unrelated cleanup are two work items. Changes reach `main` through the merge queue, not by pull requests: it combines the branches that are ready into a batch on its own branch (`conveyor-build/batch-<n>`, then `conveyor/batch-<n>`), checks the batch, and squash-merges each work item onto `main`. A work item counts as checked when it is recorded as checked locally on its exact head; a batch of one already current with `main` lands on that record, and any other batch lands only when [batch-test](.github/workflows/batch-test.yml) passes on it. The one exception, until the merge queue handles releases, is release-please's release pull request (see the README).
 
 ## Name the work item and sign off every commit
 
@@ -57,7 +57,7 @@ scripts/ci.sh --title "fix(graph): a node keeps its place when its title changes
 
 The backstop is the [nightly workflow](.github/workflows/nightly.yml): every night, and by hand, it runs every local check (`scripts/ci.sh`) on `main` and fails when any of them is red. The browser suites (`scripts/ci.sh --browser`: stability, accessibility and phone layout) run on their own nightly schedule and by hand ([e2e workflow](.github/workflows/e2e.yml)), and on each new release, which release-please starts on the release's tag; they never gate anything. GitHub's schedule can run hours late or not at all, so the [nightly fallback](.github/workflows/nightly-fallback.yml) checks twice a day and starts either run on `main` when it has not run there in the last 20 hours (`scripts/nightly-due.sh`). If your change touches the web app, add or update the scenarios they need.
 
-A change to a safety-valve path in [tooling/valve-paths.txt](tooling/valve-paths.txt) (`sdlc.yaml`, the workflows, actions and sdlc files under `.github/`, the git hooks, `scripts/ci.sh`, the nightly fallback's `scripts/nightly-due.sh`, what the checks install and run, the commit checks and that list itself) needs the reviewer's pass even if review is ever relaxed. Lathe reviews every change today, so the list records what must stay reviewed; the merge queue does not read it yet.
+A change to a safety-valve path in [tooling/valve-paths.txt](tooling/valve-paths.txt) (`sdlc.yaml`, the workflows, actions and sdlc files under `.github/`, the git hooks, `scripts/ci.sh`, the nightly fallback's `scripts/nightly-due.sh`, what the checks install and run, the commit checks and that list itself) needs the reviewer's pass even if review is ever relaxed. Lathe reviews every change today, so the list records what must stay reviewed; the merge queue holds a work item that touches one of them until the reviewer's verdict on its exact head ([.github/queue.yml](.github/queue.yml) copies the list).
 
 ## The squash commit's title
 
