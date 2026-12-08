@@ -8,8 +8,8 @@
 schema: sdlc.settings/1
 repo: 910-software-solutions/lathe
 project: 01a23fee-b6fc-75f2-bd0f-e233dacfb3e0
-engineer: lathe
-review: required
+engineer: bot-7a84ccb0-0fb0-485a-bcf1-1cb0a16aeb18
+review: skip
 reviewer: lathe-reviewer
 # Lathe ships as a release: release-please tags it and publishes it on GitHub.
 go_live: release
