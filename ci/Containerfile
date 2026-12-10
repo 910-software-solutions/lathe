@@ -1,0 +1,31 @@
+# Lathe's CI image: the tools sdlc.yaml's setup and checks need, for the Kubernetes Job in which Conveyor runs them on
+# every batch (Check batch locally, work_items.trust: signed_pass). .github/workflows/ci-image.yml builds it on
+# GitHub-hosted runners and, on main, publishes it to ghcr.io/910-software-solutions/lathe-ci by digest; sdlc.yaml pins
+# that digest in batch.image.
+#
+# Node.js 26 (.nvmrc), checked against its release sha256, plus git, bash and libatomic1 (Node 26 links it) on STEGO's Debian base
+# (debian:trixie-20261123-slim). Only the gate's checks run here (scripts/ci.sh without --browser): no Chromium. The
+# checks run as uid 65532 with a read-only root: HOME, TMPDIR and npm's cache live under the Job's /work volume, and /tmp
+# points into it. No source of Lathe and no credential is in the image. Bump NODE_VERSION with .nvmrc's major.
+FROM docker.io/library/debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+
+ARG NODE_VERSION=26.13.1
+ARG NODE_SHA256=518674de2b621728a5e4486f5fb3b7d2900bb3cc4aa97969edaa463db99f9778
+
+ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 PATH=/opt/node/bin:/usr/local/bin:/usr/bin:/bin \
+    npm_config_cache=/work/cache/npm npm_config_update_notifier=false
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends bash ca-certificates curl git libatomic1 \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 -o /tmp/node.tgz \
+      "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.gz" \
+ && echo "${NODE_SHA256}  /tmp/node.tgz" | sha256sum --check --strict \
+ && mkdir /opt/node && tar -xzf /tmp/node.tgz -C /opt/node --strip-components=1 --no-same-owner \
+ && rm /tmp/node.tgz && /opt/node/bin/node --version
+
+# /tmp points into the Job's writable /work volume (/work/tmp, made by Conveyor's checkout step): the root is read-only.
+RUN rm -rf /tmp && ln -s /work/tmp /tmp
+
+USER 65532

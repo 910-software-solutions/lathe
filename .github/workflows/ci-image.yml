@@ -1,0 +1,101 @@
+name: CI image
+# Lathe's CI image (ci/Containerfile): the tools sdlc.yaml's checks need, for the Kubernetes Job in which
+# Conveyor runs them on every batch (work_items.trust: signed_pass). Modelled on STEGO's ci-image.yml. GitHub-hosted
+# runners only. The build job builds the image and checks it can run the checks' tools as the Job runs them (uid 65532,
+# read-only root); it can only read the repository. Only on a push to main (or a manual run on main) does the publish
+# job get packages: write: it pushes that build to ghcr.io/910-software-solutions/lathe-ci, tagged
+# file-<hash of ci/Containerfile>, and names its digest in the job summary, for a later commit to pin in sdlc.yaml's
+# batch.image (by digest only). It runs only when this file or ci/ changes; it gates nothing.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ci-image.yml', 'ci/**']
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: ['.github/workflows/ci-image.yml', 'ci/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/910-software-solutions/lathe-ci
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.hash.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Hash the inputs of the image
+        id: hash
+        run: echo "tag=file-$(sha256sum ci/Containerfile | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Build the image
+        env:
+          TAG: ${{ steps.hash.outputs.tag }}
+        run: |
+          docker build --pull --no-cache --file ci/Containerfile \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --tag "$IMAGE:$TAG" ci
+      - name: Check the tools as the batch Job runs them (uid 65532, read-only root, no network)
+        env:
+          TAG: ${{ steps.hash.outputs.tag }}
+        run: |
+          docker run --rm --network=none --user 65532:65532 --read-only --tmpfs /work:uid=65532 \
+            -e HOME=/work/home -e TMPDIR=/work/tmp "$IMAGE:$TAG" bash -euo pipefail -c '
+              mkdir -p "$HOME" "$TMPDIR"
+              node --version | grep -q "^v26\."
+              npm --version
+              git --version
+              touch "$HOME/writable" /tmp/writable'
+      - name: Save the image for the publish job
+        env:
+          TAG: ${{ steps.hash.outputs.tag }}
+        run: docker save "$IMAGE:$TAG" | gzip > "$RUNNER_TEMP/lathe-ci.tar.gz"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: lathe-ci-image
+          path: ${{ runner.temp }}/lathe-ci.tar.gz
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: lathe-ci-image
+          path: ${{ runner.temp }}/image
+      - name: Push the image and name its digest
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          docker load --input "$RUNNER_TEMP/image/lathe-ci.tar.gz"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$TAG"
+          reference="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:$TAG" | grep -m1 "^$IMAGE@sha256:")"
+          docker logout ghcr.io
+          printf '%s' "$reference" | grep -Eqx "$IMAGE@sha256:[0-9a-f]{64}" || { echo "::error::The pushed image has no digest of $IMAGE"; exit 1; }
+          { echo "## Lathe CI image"; echo; echo "Tag: \`$IMAGE:$TAG\`"; echo; echo "Pin in sdlc.yaml's batch.image:"; echo; echo "\`\`\`"; echo "$reference"; echo "\`\`\`"; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Lathe CI image::$reference"
