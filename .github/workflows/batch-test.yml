@@ -1,0 +1,63 @@
+# The batch test. Conveyor (.github/queue.yml, work item mode with trust: cockpit) publishes the head of every batch of
+# work items, a batch of one included, as conveyor/batch-<n>, and lands it only when the GitHub Actions check run named
+# batch-test passes on that commit. This runs every local check of sdlc.yaml on the batch head, through scripts/ci.sh as
+# the nightly full run does (nightly.yml), but two: Commits and Squash title. Conveyor checks a batch's commits itself
+# (each names its work item) and writes each work item's squash commit and its Conventional Commits title, so they
+# carry no Signed-off-by and no SDLC_TITLE here; each work item's own commits and title were checked locally. No
+# browser batch runs here: end-to-end never gates (e2e.yml).
+# Conveyor also pushes conveyor/verify/<sha> to re-prove main's tip when its queue stops (stop.verify_tip); this runs
+# there too, so batch-test is also queue.yml's heavy check. Reads only, and uses no secret.
+name: batch-test
+
+on:
+  push:
+    branches: ['conveyor/batch-*', 'conveyor/verify/**']
+
+permissions:
+  contents: read
+
+# A newer push to the same batch branch replaces the run in flight.
+concurrency:
+  group: batch-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  batch-test:
+    name: batch-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      # actions/checkout v7.0.1, pinned by commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # actions/setup-node v7.1.0, pinned by commit.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            lathe/package-lock.json
+            app/package-lock.json
+            desktop/package-lock.json
+            examples/tool-library/package-lock.json
+      # sdlc.yaml's setup and every check of it but commits and title (above), each a step of scripts/ci.sh.
+      - run: >-
+          scripts/ci.sh
+          --only "Node 26" --only Install
+          --only "Lathe types" --only "App types" --only "Desktop types" --only "Tool Library types"
+          --only Knip
+          --only "Lathe tests" --only "App tests" --only "Desktop tests" --only "Tool Library tests"
+          --only "lathe check" --only "Nightly fallback test"
+      - if: always()
+        run: cat ci-result.md >> "$GITHUB_STEP_SUMMARY"
+      # actions/upload-artifact v7.0.2, pinned by commit.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: batch-test
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            ci-result.md
+            ci-logs/
