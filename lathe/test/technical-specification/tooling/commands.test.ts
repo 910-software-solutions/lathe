@@ -100,6 +100,8 @@ describe('LA-TEC-UC30-R01-T52 a tooling record goes with its packages and links,
 });
 
 describe('LA-TEC-UC30-R01-T53 each Tooling command and query is reached by name from the CLI, the MCP tools and HTTP', () => {
+  // 30 s: it starts the CLI, the MCP tools and an HTTP server, and vitest's 5 s default is too tight on a loaded
+  // 2-CPU runner (Conveyor's batch image).
   it('runs lathe tooling, its MCP tools and POST /api/tooling/<command>', async () => {
     const root = writeData(base());
     const out: string[] = [];
@@ -124,5 +126,5 @@ describe('LA-TEC-UC30-R01-T53 each Tooling command and query is reached by name 
       await closeStores(root);
       await new Promise((resolve) => server.close(resolve));
     }
-  });
+  }, 30_000);
 });

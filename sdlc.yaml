@@ -44,21 +44,31 @@ checks:
   - id: knip
     run: scripts/ci.sh --only Knip
     timeout: 10m
+    runs_in: batch
+    runs_in_reason: "needs AVX2 (native bindings); the gateway's Xeon E5-2680 v2 has none; Lathe's batch-test on GitHub runs it"
   - id: lathe-tests
     run: scripts/ci.sh --only "Lathe tests"
-    timeout: 40m
+    timeout: 60m # Conveyor's 2-CPU batch image took 2739 s (GitHub's batch-test 1713 s)
+    runs_in: batch
+    runs_in_reason: "needs AVX2 (native bindings); the gateway's Xeon E5-2680 v2 has none; Lathe's batch-test on GitHub runs it"
   - id: app-tests
     run: scripts/ci.sh --only "App tests"
     timeout: 20m
+    runs_in: batch
+    runs_in_reason: "needs AVX2 (native bindings); the gateway's Xeon E5-2680 v2 has none; Lathe's batch-test on GitHub runs it"
   - id: desktop-tests
     run: scripts/ci.sh --only "Desktop tests"
     timeout: 10m
+    runs_in: batch
+    runs_in_reason: "needs AVX2 (native bindings); the gateway's Xeon E5-2680 v2 has none; Lathe's batch-test on GitHub runs it"
   - id: tool-library-tests
     run: scripts/ci.sh --only "Tool Library tests"
     timeout: 10m
   - id: lathe-check
     run: scripts/ci.sh --only "lathe check"
     timeout: 10m
+    runs_in: batch
+    runs_in_reason: "needs AVX2 (native bindings); the gateway's Xeon E5-2680 v2 has none; Lathe's batch-test on GitHub runs it"
   - id: nightly-fallback-test
     run: scripts/ci.sh --only "Nightly fallback test"
     timeout: 2m
