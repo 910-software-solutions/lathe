@@ -47,7 +47,7 @@ Specs name roles (Owner, Reader, Agent), never people. Nothing in the repository
 
 ## Run the checks
 
-[scripts/ci.sh](scripts/ci.sh) runs the local checks: the branch's commits, the squash title, types, knip, every package's unit tests and `lathe check`. It exits non-zero if any step failed and writes a summary to `ci-result.md`; `--only "<step>"` runs one step, and a name that matches no step fails.
+[scripts/ci.sh](scripts/ci.sh) runs the local checks: the branch's commits, the squash title, types, knip, every package's unit tests, `lathe check` and the nightly fallback's test (`scripts/nightly-due_test.sh`). It exits non-zero if any step failed and writes a summary to `ci-result.md`; `--only "<step>"` runs one step, and a name that matches no step fails.
 
 ```sh
 scripts/ci.sh --title "fix(graph): a node keeps its place when its title changes"

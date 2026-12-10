@@ -39,6 +39,10 @@ if [ "$n" -gt 0 ]; then
   exit 0
 fi
 echo "due=true" >>"$out"
+if [ "${DRY_RUN:-}" = 1 ]; then
+  echo "No $workflow run on main since $since: would start one (DRY_RUN=1, nothing started)."
+  exit 0
+fi
 echo "No $workflow run on main since $since: starting one."
-[ "${DRY_RUN:-}" = 1 ] || gh workflow run "$workflow" --repo "$REPO" --ref main
+gh workflow run "$workflow" --repo "$REPO" --ref main
 echo "Started $workflow on main: no run since $since." >>"${GITHUB_STEP_SUMMARY:-/dev/null}"

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The checks, one definition of each: run them here, in a cloud session, or on any CI runner. sdlc.yaml names them.
 #   scripts/ci.sh            the local checks an agent runs before review or merge and records on the work item:
-#                            the branch's commits, types, knip, every package's unit tests and lathe check. The
-#                            nightly run (.github/workflows/nightly.yml) runs them all on main as the backstop.
+#                            the branch's commits, types, knip, every package's unit tests, lathe check and the
+#                            nightly fallback test (scripts/nightly-due_test.sh). The nightly run
+#                            (.github/workflows/nightly.yml) runs them all on main as the backstop.
 #   scripts/ci.sh --title "feat(server): ..."  also checks the planned squash commit's title carries a type (without
 #                            --title, the work item's title in SDLC_TITLE, when the checker passes one).
 #   scripts/ci.sh --browser  the browser batch: the stability, accessibility and phone suites, run nightly, on each

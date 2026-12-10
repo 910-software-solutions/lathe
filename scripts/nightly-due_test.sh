@@ -26,19 +26,27 @@ run() { # run EVENT CREATED [CONCLUSION] [BRANCH] [REPO]: one workflow run
   printf '{"event":"%s","created_at":"%s","conclusion":%s,"head_branch":"%s","head_repository":{"full_name":"%s"}}' \
     "$1" "$2" "${3:-null}" "${4:-main}" "${5:-owner/repo}"
 }
-# case_ NAME WANT RUNS|-: WANT is true (due, starts a run), false or fail;
-# RUNS is the JSON array, - for an API failure.
+# case_ NAME WANT RUNS|- [WORKFLOW] [DRY_RUN]: WANT is true (due, starts a run), false or fail;
+# RUNS is the JSON array, - for an API failure. With DRY_RUN=1 a due run is reported and nothing is started.
 case_() {
-  local name=$1 want=$2 runs=$3 wf=${4:-} got rc=0
+  local name=$1 want=$2 runs=$3 wf=${4:-} dry=${5:-} got rc=0
   export STUB=$tmp/stub
   rm -rf "$STUB" && mkdir -p "$STUB"
   [ "$runs" = - ] || printf '%s' "$runs" >"$STUB/runs"
   : >"$STUB/out"
   PATH="$tmp/bin:$PATH" GITHUB_OUTPUT="$STUB/out" GITHUB_STEP_SUMMARY=/dev/null NOW=$now \
-    REPO=owner/repo WORKFLOW=${wf:-nightly.yml} "$here/nightly-due.sh" >/dev/null 2>&1 || rc=$?
+    REPO=owner/repo WORKFLOW=${wf:-nightly.yml} DRY_RUN=$dry "$here/nightly-due.sh" >"$STUB/log" 2>&1 || rc=$?
   if [ $rc -ne 0 ]; then got=fail; else got=$(sed -n 's/^due=//p' "$STUB/out"); fi
   if [ "$got" != "$want" ]; then
     echo "FAIL $name: want $want, got $got"; fails=$((fails + 1)); return
+  fi
+  if [ "$dry" = 1 ]; then
+    if [ -f "$STUB/started" ]; then
+      echo "FAIL $name: a dry run started a run"; fails=$((fails + 1))
+    elif ! grep -q 'would start one (DRY_RUN=1, nothing started)' "$STUB/log"; then
+      echo "FAIL $name: a dry run didn't say it starts nothing: $(cat "$STUB/log")"; fails=$((fails + 1))
+    fi
+    return
   fi
   if [ "$want" = true ] && ! grep -q -- '--ref main' "$STUB/started" 2>/dev/null; then
     echo "FAIL $name: due but no run started on main"; fails=$((fails + 1)); return
@@ -61,6 +69,8 @@ case_ "a scheduled run still queued" false "[$(run schedule 2026-12-05T21:00:00Z
 case_ "a run by hand on main counts" false "[$(run workflow_dispatch 2026-12-05T10:00:00Z '"success"')]"
 case_ "a cancelled run doesn't count" true "[$(run schedule 2026-12-05T21:00:00Z '"cancelled"')]"
 case_ "a run on another branch doesn't count" true "[$(run workflow_dispatch 2026-12-05T21:00:00Z '"success"' wi/x)]"
+case_ "a push run doesn't count" true "[$(run push 2026-12-05T21:00:00Z '"success"')]"
+case_ "dry run starts nothing" true '[]' nightly.yml 1
 case_ "a fork's run doesn't count" true "[$(run schedule 2026-12-05T21:00:00Z '"success"' main someone/repo)]"
 case_ "a run older than 20 hours doesn't count" true "[$(run schedule 2026-12-05T01:59:59Z '"success"')]"
 case_ "the API fails: nothing started" fail -
