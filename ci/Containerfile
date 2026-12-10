@@ -3,7 +3,7 @@
 # GitHub-hosted runners and, on main, publishes it to ghcr.io/910-software-solutions/lathe-ci by digest; sdlc.yaml pins
 # that digest in batch.image.
 #
-# Node.js 26 (.nvmrc), checked against its release sha256, plus git, bash and libatomic1 (Node 26 links it) on STEGO's Debian base
+# Node.js 26 (.nvmrc), checked against its release sha256, plus git, bash, libatomic1 (Node 26 links it) and python3 (scripts/nightly-due.sh) on a pinned Debian base
 # (debian:trixie-20261123-slim). Only the gate's checks run here (scripts/ci.sh without --browser): no Chromium. The
 # checks run as uid 65532 with a read-only root: HOME, TMPDIR and npm's cache live under the Job's /work volume, and /tmp
 # points into it. No source of Lathe and no credential is in the image. Bump NODE_VERSION with .nvmrc's major.
@@ -16,7 +16,7 @@ ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 PATH=/opt/node/bin:/usr/local/bi
     npm_config_cache=/work/cache/npm npm_config_update_notifier=false
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends bash ca-certificates curl git libatomic1 \
+ && apt-get install -y --no-install-recommends bash ca-certificates curl git libatomic1 python3 \
  && rm -rf /var/lib/apt/lists/*
 
 RUN curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 -o /tmp/node.tgz \

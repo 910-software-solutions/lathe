@@ -1,6 +1,6 @@
 name: CI image
 # Lathe's CI image (ci/Containerfile): the tools sdlc.yaml's checks need, for the Kubernetes Job in which
-# Conveyor runs them on every batch (work_items.trust: signed_pass). Modelled on STEGO's ci-image.yml. GitHub-hosted
+# Conveyor runs them on every batch (work_items.trust: signed_pass). Modelled on the other 910 repos' ci-image.yml. GitHub-hosted
 # runners only. The build job builds the image and checks it can run the checks' tools as the Job runs them (uid 65532,
 # read-only root); it can only read the repository. Only on a push to main (or a manual run on main) does the publish
 # job get packages: write: it pushes that build to ghcr.io/910-software-solutions/lathe-ci, tagged
