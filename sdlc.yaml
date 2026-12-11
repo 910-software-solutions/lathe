@@ -11,8 +11,10 @@ project: 01a23fee-b6fc-75f2-bd0f-e233dacfb3e0
 engineer: bot-7a84ccb0-0fb0-485a-bcf1-1cb0a16aeb18
 review: skip
 reviewer: lathe-reviewer
-# Lathe ships as a release: release-please tags it and publishes it on GitHub.
-go_live: release
+# Lathe ships as a release: release-please tags it and publishes it on GitHub. go_live: published (Cockpit, Request
+# 01a26299): a work item goes Merge > Publish > Promoted, and passes Publish on the first release tag that contains its
+# merge (ci, docs, test, chore, refactor and style changes pass at merge: release-please leaves them out).
+go_live: published
 merge: squash
 # The agent runs the local checks in its own workspace. The checker passes each check SDLC_BRANCH, SDLC_BASE and
 # SDLC_TITLE, which the commits and title checks read.
