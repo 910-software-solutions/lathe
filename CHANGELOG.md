@@ -1,5 +1,22 @@
 # Changelog
 
+## [11.2.0](https://github.com/910-software-solutions/lathe/compare/v11.1.0...v11.2.0) (2026-12-12)
+
+
+### Features
+
+* spec(standards): LA-STD-TRACEABILITY-R01-T01 runs the local checks once, at send, with the batch run as the gate ([ae13947](https://github.com/910-software-solutions/lathe/commit/ae139477d4946dcee65762f84ce81f4c973c123b))
+
+
+### Bug Fixes
+
+* **lathe:** run on CPUs without AVX2: a baseline build of DuckDB 2 for Linux x64 ([5504c94](https://github.com/910-software-solutions/lathe/commit/5504c94168f35c3f8ffd666e6c49c19601cc2d77))
+
+
+### Documentation
+
+* **contributing:** run the local checks once, before review ([4a2eb66](https://github.com/910-software-solutions/lathe/commit/4a2eb66e7aee7b9b9d4a2a99d02825a78ac8f93f))
+
 ## [11.1.0](https://github.com/910-software-solutions/lathe/compare/v11.0.0...v11.1.0) (2026-12-05)
 
 
