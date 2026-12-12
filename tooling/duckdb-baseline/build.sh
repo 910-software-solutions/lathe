@@ -51,8 +51,10 @@ git clone --quiet --depth 1 --branch "$DUCKDB_TAG" https://github.com/duckdb/duc
 head="$(git -C "$work/duckdb" rev-parse HEAD)"
 [ "$head" = "$DUCKDB_COMMIT" ] || { echo "Tag $DUCKDB_TAG is $head, not $DUCKDB_COMMIT."; exit 1; }
 
-# 3. libduckdb.so for x86-64-v2, in the manylinux_2_28 image. DuckDB's Makefile names the version from the tag.
-docker run --rm -v "$work/duckdb:/duckdb" -w /duckdb -e DUCKDB_COMMIT="$DUCKDB_COMMIT" -e OWNER="$(id -u):$(id -g)" \
+# 3. libduckdb.so for x86-64-v2, in the manylinux_2_28 image. DuckDB 2.0 takes its version from DUCKDB_VERSION, as its
+# own release builds set it; without it the version comes from the commit count, which is 1 in this shallow clone
+# (v2.0.0-dev1), and the built engine would not report itself as DuckDB's release.
+docker run --rm -v "$work/duckdb:/duckdb" -w /duckdb -e DUCKDB_COMMIT="$DUCKDB_COMMIT" -e DUCKDB_VERSION="$DUCKDB_TAG" -e OWNER="$(id -u):$(id -g)" \
   "$BUILD_IMAGE" bash -euo pipefail -c '
   trap "chown -R \"\$OWNER\" /duckdb" EXIT
   command -v cmake > /dev/null || dnf -y -q install cmake
