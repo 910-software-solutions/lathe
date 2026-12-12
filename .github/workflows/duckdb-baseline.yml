@@ -1,0 +1,115 @@
+# The baseline DuckDB engine for Linux x64 (tooling/duckdb-baseline). DuckDB 2's own Linux x64 build needs an x86-64-v3
+# CPU (AVX2, BMI2, FMA), so Lathe stops with "Illegal instruction" on the gateway and cluster hosts. This builds
+# lathe-duckdb-linux-x64-baseline (the same DuckDB release, compiled for x86-64-v2; build.sh says how) and proves it:
+# emulated-check.sh runs `lathe help` and `lathe check` with it under QEMU on an emulated Nehalem CPU, checks DuckDB's
+# own build stops there with SIGILL, and checks the emulated check prints exactly what DuckDB's own build prints natively.
+# It runs when its inputs change, on any branch, and by hand. Reads only, and uses no secret, except the publish job:
+# only a run by hand on main with publish ticked creates the release lathe-duckdb-linux-x64-baseline-<version> holding
+# the package, for lathe/package.json to name by URL and integrity. A release is never replaced: the lockfile pins its
+# file, so a new build of the same version is refused, and a new DuckDB version gets a release of its own.
+name: duckdb-baseline
+
+on:
+  push:
+    paths:
+      - '.github/workflows/duckdb-baseline.yml'
+      - 'tooling/duckdb-baseline/**'
+      - 'lathe/src/platform/data/duckdb-binding.ts'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the package as a release (on main only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: duckdb-baseline-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      # actions/checkout v7.0.1, pinned by commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # actions/setup-node v7.1.0, pinned by commit.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+      - run: tooling/duckdb-baseline/build.sh "$RUNNER_TEMP/out"
+      - run: '{ echo "## lathe-duckdb-linux-x64-baseline"; echo; echo "\`\`\`"; cat "$RUNNER_TEMP/out/build-info.txt"; echo "\`\`\`"; } >> "$GITHUB_STEP_SUMMARY"'
+      # actions/upload-artifact v7.0.2, pinned by commit.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lathe-duckdb-linux-x64-baseline
+          path: ${{ runner.temp }}/out/
+          retention-days: 14
+          if-no-files-found: error
+
+  emulated-check:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: lathe/package-lock.json
+      # actions/download-artifact v5, pinned by commit.
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: lathe-duckdb-linux-x64-baseline
+          path: ${{ runner.temp }}/out
+      - name: Install Lathe with the baseline package
+        run: |
+          npm ci --prefix lathe
+          npm install --prefix lathe --no-save --no-audit --no-fund "$RUNNER_TEMP"/out/lathe-duckdb-linux-x64-baseline-*.tgz
+      # QEMU 10 from Debian trixie (the CI image's base, pinned by digest): the runner's Ubuntu ships QEMU 8.2, whose
+      # user mode cannot start Node 26. The runner's own Node runs inside it.
+      - name: Lathe on an emulated baseline CPU (Nehalem)
+        run: |
+          node_home="$(dirname "$(dirname "$(command -v node)")")"
+          docker run --rm --network=none -v "$GITHUB_WORKSPACE:/w" -w /w -v "$node_home:/opt/node:ro" \
+            -e PATH=/opt/node/bin:/usr/local/bin:/usr/bin:/bin -e QEMU_CPU=Nehalem \
+            docker.io/library/debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 \
+            bash -c 'echo "::group::Install QEMU" && apt-get update -qq \
+              && apt-get install -y -qq --no-install-recommends qemu-user libatomic1 > /dev/null && echo "::endgroup::" \
+              && tooling/duckdb-baseline/emulated-check.sh'
+
+  publish:
+    needs: [build, emulated-check]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: lathe-duckdb-linux-x64-baseline
+          path: ${{ runner.temp }}/out
+      - name: Create the release (never replaces one)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/out"
+          file="$(sed -n 's/^file: //p' build-info.txt)"
+          tag="${file%.tgz}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::Release $tag already exists; a published package is never replaced."
+            exit 1
+          fi
+          gh release create "$tag" "$file" build-info.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$tag" --notes-file build-info.txt --latest=false
+          { echo "## Published $tag"; echo; echo "\`\`\`"; cat build-info.txt; echo "\`\`\`"; } >> "$GITHUB_STEP_SUMMARY"

@@ -1,6 +1,6 @@
 // Putting rows into a DuckDB table so the database's own keys and checks judge each row: through an appender, or as
 // one JSON parameter per chunk of rows, read with every column's type.
-import { LIST, VARCHAR, type DuckDBConnection } from '@duckdb/node-api';
+import { LIST, VARCHAR, type DuckDBConnection } from './duckdb.ts';
 import type { Row } from './rows.ts';
 import { sqlName, sqlString, type TableDescription } from './schema.ts';
 

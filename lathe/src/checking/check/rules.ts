@@ -1,6 +1,6 @@
 // The Check aggregate's rules, written once: each command's handler runs them on the check before it saves or removes
 // it, and every load and commit runs them over all data (checkRules, listed in AGGREGATE_RULES).
-import { StatementType, type DuckDBConnection } from '@duckdb/node-api';
+import { StatementType, type DuckDBConnection } from '../../platform/data/duckdb.ts';
 import type { IntegrityQuery } from '../../platform/data/integrity.ts';
 import type { AggregateRules, ReadView, RuleProblem } from '../../platform/data/rules.ts';
 import type { Row } from '../../platform/data/rows.ts';

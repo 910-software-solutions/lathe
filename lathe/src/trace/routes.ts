@@ -28,7 +28,7 @@
 import { glob, stat } from 'node:fs/promises';
 import { textOf } from './file-texts.ts';
 import path from 'node:path';
-import type { DuckDBConnection } from '@duckdb/node-api';
+import type { DuckDBConnection } from '../platform/data/duckdb.ts';
 import { otherProductHolds, type LatheConfig } from '../config.ts';
 import type { GapRule } from '../coverage.ts';
 import type { Store } from '../platform/data/store.ts';

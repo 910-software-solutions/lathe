@@ -1,5 +1,5 @@
 // Every output of `npm run generate`, in the order it writes them.
-import { DuckDBInstance } from '@duckdb/node-api';
+import { DuckDBInstance } from '../../src/platform/data/duckdb.ts';
 import { applyMigrations, describeSchema, type SchemaDescription } from '../../src/platform/data/schema.ts';
 import { aggregateFiles } from './aggregates.ts';
 import { browserKeptFiles } from './browser-kept.ts';

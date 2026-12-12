@@ -2,7 +2,7 @@
 // date.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { DuckDBInstance } from '@duckdb/node-api';
+import { DuckDBInstance } from '../../src/platform/data/duckdb.ts';
 import { describe, expect, it } from 'vitest';
 import { applyMigrations, describeSchema, PACKAGE_DIR, readMigrations } from '../../src/index.ts';
 import { renderTableTypes } from '../../src/platform/data/types-file.ts';

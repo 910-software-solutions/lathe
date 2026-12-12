@@ -8,7 +8,7 @@
 // first. Building the new state afresh, parents before children, keeps every key real and every write atomic.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { DuckDBInstance, type DuckDBConnection } from '@duckdb/node-api';
+import { DuckDBInstance, type DuckDBConnection } from './duckdb.ts';
 import { AGGREGATE_RULES } from '../../aggregate-rules.ts';
 import { productRules } from '../../product/product/rules.ts';
 import { sealDatabase } from '../../checking/check/rules.ts';
