@@ -14,13 +14,34 @@ import { pathToFileURL } from 'node:url';
 /** What @duckdb/node-bindings requires on Linux x64 with glibc. */
 const UPSTREAM_BINDING = '@duckdb/node-bindings-linux-x64/duckdb.node';
 
-function baselineBinding(): string | undefined {
-  if (process.platform !== 'linux' || process.arch !== 'x64' || process.env.LATHE_DUCKDB_BINDING === 'upstream') return undefined;
+/** The installed package's version, or undefined when it is not installed. */
+function versionOf(require: NodeJS.Require, name: string): string | undefined {
   try {
-    return createRequire(import.meta.url).resolve('lathe-duckdb-linux-x64-baseline/duckdb.node');
+    return (require(`${name}/package.json`) as { version: string }).version;
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The baseline package's duckdb.node, when Lathe should load it. Its version must be @duckdb/node-bindings's own: a
+ * binding of another DuckDB release would not match the API package's code, so a DuckDB upgrade without a new baseline
+ * build stops here, saying so, rather than loading either build quietly.
+ */
+function baselineBinding(): string | undefined {
+  if (process.platform !== 'linux' || process.arch !== 'x64' || process.env.LATHE_DUCKDB_BINDING === 'upstream') return undefined;
+  const require = createRequire(import.meta.url);
+  const baseline = versionOf(require, 'lathe-duckdb-linux-x64-baseline');
+  if (!baseline) return undefined;
+  const api = createRequire(require.resolve('@duckdb/node-api'));
+  const upstream = versionOf(api, '@duckdb/node-bindings');
+  if (baseline !== upstream) {
+    throw new Error(
+      `lathe-duckdb-linux-x64-baseline ${baseline} is not a build of @duckdb/node-bindings ${upstream ?? '(not installed)'}: ` +
+        'build and publish one for this DuckDB release (tooling/duckdb-baseline) and pin it in lathe/package.json.',
+    );
+  }
+  return require.resolve('lathe-duckdb-linux-x64-baseline/duckdb.node');
 }
 
 const baseline = baselineBinding();
