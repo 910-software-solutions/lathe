@@ -31,7 +31,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 out="$(mkdir -p "${1:?usage: build.sh <out-dir>}" && cd "$1" && pwd)"
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+# The build runs as root in its container; its files are handed back to this user at its end, for this cleanup.
+trap 'rm -rf "$work" || true' EXIT
 
 # 1. DuckDB's own binding package, exactly as lathe/package-lock.json pins it.
 lock_entry="$(jq -c '.packages["node_modules/@duckdb/node-bindings-linux-x64"]' "$repo/lathe/package-lock.json")"
@@ -51,7 +52,9 @@ head="$(git -C "$work/duckdb" rev-parse HEAD)"
 [ "$head" = "$DUCKDB_COMMIT" ] || { echo "Tag $DUCKDB_TAG is $head, not $DUCKDB_COMMIT."; exit 1; }
 
 # 3. libduckdb.so for x86-64-v2, in the manylinux_2_28 image. DuckDB's Makefile names the version from the tag.
-docker run --rm -v "$work/duckdb:/duckdb" -w /duckdb -e DUCKDB_COMMIT="$DUCKDB_COMMIT" "$BUILD_IMAGE" bash -euo pipefail -c '
+docker run --rm -v "$work/duckdb:/duckdb" -w /duckdb -e DUCKDB_COMMIT="$DUCKDB_COMMIT" -e OWNER="$(id -u):$(id -g)" \
+  "$BUILD_IMAGE" bash -euo pipefail -c '
+  trap "chown -R \"\$OWNER\" /duckdb" EXIT
   command -v cmake > /dev/null || dnf -y -q install cmake
   command -v ninja > /dev/null || dnf -y -q --enablerepo=powertools install ninja-build || true
   gen=""; command -v ninja > /dev/null && gen=ninja
@@ -61,12 +64,13 @@ docker run --rm -v "$work/duckdb:/duckdb" -w /duckdb -e DUCKDB_COMMIT="$DUCKDB_C
   BUILD_JEMALLOC=1 \
   BUILD_EXTENSIONS="autocomplete;icu;json;parquet" LINK_CORE_EXTENSIONS=1 \
   DUCKDB_CAPABILITIES="httplib loadable_extensions" \
-  DISABLE_SANITIZER=1 BUILD_SHELL=0 BUILD_UNITTESTS=0 BUILD_BENCHMARK=0 \
+  DISABLE_SANITIZER=1 CMAKE_VARS_BUILD="-DBUILD_UNITTESTS=0 -DBUILD_SHELL=0" \
   make release
   # The flags DuckDB reported, and the compile commands, name the baseline target and never v3.
   grep -Fq -- "-march=x86-64-v2" build/release/compile_commands.json
-  ! grep -Fq -- "-march=x86-64-v3" build/release/compile_commands.json
-  ! grep -Fq -- "-march=native" build/release/compile_commands.json
+  for flag in -march=x86-64-v3 -march=native; do
+    if grep -Fq -- "$flag" build/release/compile_commands.json; then echo "The build compiles with $flag."; exit 1; fi
+  done
   ls -l build/release/src/libduckdb.so
 '
 
