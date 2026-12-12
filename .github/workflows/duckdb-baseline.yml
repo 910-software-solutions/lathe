@@ -79,7 +79,7 @@ jobs:
       - name: Lathe on an emulated baseline CPU (Nehalem)
         run: |
           node_home="$(dirname "$(dirname "$(command -v node)")")"
-          docker run --rm --network=none -v "$GITHUB_WORKSPACE:/w" -w /w -v "$node_home:/opt/node:ro" \
+          docker run --rm -v "$GITHUB_WORKSPACE:/w" -w /w -v "$node_home:/opt/node:ro" \
             -e PATH=/opt/node/bin:/usr/local/bin:/usr/bin:/bin -e QEMU_CPU=Nehalem \
             docker.io/library/debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 \
             bash -c 'echo "::group::Install QEMU" && apt-get update -qq \
