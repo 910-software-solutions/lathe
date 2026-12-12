@@ -1,7 +1,8 @@
 # The work item lifecycle's settings for this repo (schema sdlc.settings/1): who works on it, whether it has review, where
 # its local checks run, the checks an agent runs before review or merge and records on the work item ("checked
-# locally"), and where its end-to-end suite and nightly full run live. Lifecycle v1 trusts these local runs: CI runs no
-# tests, nothing is signed, and the nightly full run on main is the backstop.
+# locally"), and where its end-to-end suite and nightly full run live. Each local run is signed by the checker; every
+# batch is checked again before it lands, by Conveyor's signed batch Job (batch.image below) and by batch-test on GitHub
+# (.github/queue.yml), and the nightly full run on main is the backstop.
 # Each check is a mode of scripts/ci.sh, the one definition of every step, so nothing is defined twice:
 # `scripts/ci.sh --only "<step>"` runs one step, and `scripts/ci.sh` alone runs them all.
 # The branch (wi/<work item id>) and the commit trailer (Work-Item: <id>) are fixed by the commit contract, not set here.
@@ -16,6 +17,11 @@ reviewer: lathe-reviewer
 # merge (ci, docs, test, chore, refactor and style changes pass at merge: release-please leaves them out).
 go_live: published
 merge: squash
+# The image Conveyor's batch Job runs setup and the checks in (work_items.trust: signed_pass): ci/Containerfile, built
+# and published by .github/workflows/ci-image.yml on GitHub-hosted runners (run 48650321566, on ed1bd1b0). Pinned by
+# digest only.
+batch:
+  image: ghcr.io/910-software-solutions/lathe-ci@sha256:3ebc86afbc2d6abd8638f012531ef6a9cb1f48450093c5b9902e3049a245d43c
 # The agent runs the local checks in its own workspace. The checker passes each check SDLC_BRANCH, SDLC_BASE and
 # SDLC_TITLE, which the commits and title checks read.
 checks_run_in: workspace

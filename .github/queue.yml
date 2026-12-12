@@ -6,18 +6,19 @@
 # sdlc.yaml's merge says (squash: one commit per work item, with its Work-Item trailer and a Conventional Commits title
 # for release-please), by one fast-forward of main (its ruleset is deletion and non_fast_forward only: no bypass).
 #
-# work_items.trust: cockpit: a work item counts as checked when Cockpit shows it checked locally on its exact head and
-# tree (checked_locally, or a signed item pass). Every batch, a batch of one included, is then published as
-# conveyor/batch-<n> and lands only when the GitHub Actions check run batch-test (.github/workflows/batch-test.yml:
-# every check of sdlc.yaml, commits and title over the batch's squash commits included) passes on that exact head. A
-# failure splits the batch.
+# work_items.trust: signed_pass (Request 01a26b85, as jig, conveyor and erp-demo): Conveyor's batch Job runs every
+# check of sdlc.yaml that isn't runs_in: batch (commits and title over the batch's squash commits included) on the
+# batch's exact tree in sdlc.yaml's batch.image, the conveyor-batch key signs the result, and Conveyor verifies it
+# against the pinned keys before the batch lands. Every batch is also published as conveyor/batch-<n>, where the GitHub
+# Actions check run batch-test (.github/workflows/batch-test.yml) runs every check of sdlc.yaml on that exact head, the
+# runs_in: batch ones included; it stays the heavy check below. A failure splits the batch.
+# Rollback: put this back to trust: cockpit, one line.
 version: 1
 project: 01a23fee-b6fc-75f2-bd0f-e233dacfb3e0 # Cockpit's Lathe project (sdlc.yaml)
 dry_run: false
 source: work_items
 work_items:
-  trust: cockpit
-  # batch_check: batch-test # the default name
+  trust: signed_pass
 batch:
   max_size: 3
 # No approval: work item mode has no review gate, and sdlc.yaml has review: skip.

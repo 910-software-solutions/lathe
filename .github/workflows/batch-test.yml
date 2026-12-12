@@ -1,7 +1,8 @@
-# The batch test. Conveyor (.github/queue.yml, work item mode with trust: cockpit) publishes the head of every batch of
-# work items, a batch of one included, as conveyor/batch-<n>, and lands it only when the GitHub Actions check run named
-# batch-test passes on that commit. This runs every check of sdlc.yaml on the batch head, through scripts/ci.sh as the
-# nightly full run does (nightly.yml). On conveyor/batch-<n> that includes Commits and Squash title, over the batch's
+# The batch test. Conveyor (.github/queue.yml, work item mode with trust: signed_pass) publishes the head of every batch
+# of work items, a batch of one included, as conveyor/batch-<n>, and lands it only when its signed batch Job's pass
+# verifies and the GitHub Actions check run named batch-test (the heavy check) passes on that commit. This runs every
+# check of sdlc.yaml on the batch head, through scripts/ci.sh as the nightly full run does (nightly.yml). On
+# conveyor/batch-<n> that includes Commits and Squash title, over the batch's
 # range: main's commit it was built on (its merge-base with origin/main, so the checkout fetches full history) to its
 # head. Conveyor writes one squash commit per work item, authored by its app, with a Conventional Commits title, the
 # Work-Item trailer and the branch's Signed-off-by and Co-authored-by lines: each must name a work item and carry a
