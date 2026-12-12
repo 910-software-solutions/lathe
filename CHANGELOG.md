@@ -1,5 +1,12 @@
 # Changelog
 
+## [11.1.1](https://github.com/910-software-solutions/lathe/compare/v11.1.0...v11.1.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **lathe:** run on CPUs without AVX2: a baseline build of DuckDB 2 for Linux x64 ([5504c94](https://github.com/910-software-solutions/lathe/commit/5504c94168f35c3f8ffd666e6c49c19601cc2d77))
+
 ## [11.1.0](https://github.com/910-software-solutions/lathe/compare/v11.0.0...v11.1.0) (2026-12-05)
 
 
