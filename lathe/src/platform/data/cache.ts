@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { version as duckdbVersion, type DuckDBConnection } from '@duckdb/node-api';
+import { version as duckdbVersion, type DuckDBConnection } from './duckdb.ts';
 import { PACKAGE_DIR } from '../../config.ts';
 import { sqlName, sqlString, type Migration, type SchemaDescription } from './schema.ts';
 

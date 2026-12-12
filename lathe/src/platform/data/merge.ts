@@ -11,7 +11,7 @@
 // with .gitattributes holding: data/*.jsonl merge=lathe-data
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { DuckDBInstance } from '@duckdb/node-api';
+import { DuckDBInstance } from './duckdb.ts';
 import { insertRows, standaloneTableSql } from './insert.ts';
 import { keyColumns, normalizeRow, rowKey, rowLine, sortRows, type Row } from './rows.ts';
 import { applyMigrations, describeSchema, type SchemaDescription, type TableDescription } from './schema.ts';

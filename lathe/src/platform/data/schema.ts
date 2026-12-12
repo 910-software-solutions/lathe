@@ -2,7 +2,7 @@
 // make, read back from the database itself (its tables, columns, keys, checks and comments, and the meta_* rows).
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { DuckDBConnection } from '@duckdb/node-api';
+import type { DuckDBConnection } from './duckdb.ts';
 import { PACKAGE_DIR } from '../../config.ts';
 
 /** The folder of numbered SQL migrations, such as 001-meta.sql. */

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { DuckDBInstance } from '@duckdb/node-api';
+import { DuckDBInstance } from '../../../src/platform/data/duckdb.ts';
 import { runCheckQuery, sealDatabase } from '../../../src/checking/check/rules.ts';
 import { LATHE_DATA_DIR, loadWorkspace, openStore, StoreError } from '../../../src/index.ts';
 import { baseKey, cacheDir } from '../../../src/platform/data/cache.ts';

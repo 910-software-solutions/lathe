@@ -6,7 +6,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { DuckDBInstance } from '@duckdb/node-api';
+import { DuckDBInstance } from '../../src/platform/data/duckdb.ts';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { readMigrations, type Migration } from '../../src/index.ts';
 import { baseKey } from '../../src/platform/data/cache.ts';
