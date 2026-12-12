@@ -37,7 +37,7 @@ Every commit on the branch ends with a `Work-Item:` trailer naming its work item
 git commit -s --trailer "Work-Item: 01a23f60-1111-7aaa-8bbb-0123456789ab" -m "Explain what changed"
 ```
 
-To sign off commits you already made on your branch, run `git rebase --signoff main`. The Commits step of `scripts/ci.sh` checks the branch's name and every commit it adds, which must name the branch's own work item, with [lathe/scripts/check-commits.ts](lathe/scripts/check-commits.ts).
+To sign off commits you already made on your branch, run `git rebase --signoff main`. The Commits step of `scripts/ci.sh` checks the branch's name and every commit it adds, which must name the branch's own work item, with [lathe/scripts/check-commits.ts](lathe/scripts/check-commits.ts). On a merge batch's branch it checks the merge queue's squash commits: each names its work item and carries the sign-offs of its branch, which the queue copies in, and each title carries a type.
 
 ## Change the spec only through its commands
 

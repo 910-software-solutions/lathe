@@ -9,7 +9,8 @@
 # work_items.trust: cockpit: a work item counts as checked when Cockpit shows it checked locally on its exact head and
 # tree (checked_locally, or a signed item pass). Every batch, a batch of one included, is then published as
 # conveyor/batch-<n> and lands only when the GitHub Actions check run batch-test (.github/workflows/batch-test.yml:
-# every check of sdlc.yaml but commits and title) passes on that exact head. A failure splits the batch.
+# every check of sdlc.yaml, commits and title over the batch's squash commits included) passes on that exact head. A
+# failure splits the batch.
 version: 1
 project: 01a23fee-b6fc-75f2-bd0f-e233dacfb3e0 # Cockpit's Lathe project (sdlc.yaml)
 dry_run: false

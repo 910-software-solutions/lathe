@@ -5,7 +5,8 @@
 #                            nightly fallback test (scripts/nightly-due_test.sh). The nightly run
 #                            (.github/workflows/nightly.yml) runs them all on main as the backstop.
 #   scripts/ci.sh --title "feat(server): ..."  also checks the planned squash commit's title carries a type (without
-#                            --title, the work item's title in SDLC_TITLE, when the checker passes one).
+#                            --title, the work item's title in SDLC_TITLE, when the checker passes one; with neither,
+#                            on a merge batch's branch, every squash commit's title).
 #   scripts/ci.sh --browser  the browser batch: the stability, accessibility and phone suites, run nightly, on each
 #                            release and by hand (.github/workflows/e2e.yml), never as a gate.
 #   scripts/ci.sh --only "<step>"  runs only the named step (repeatable), with no install: one check of sdlc.yaml,
@@ -87,21 +88,10 @@ step "Accessibility suite" 'npm --prefix app run test:a11y'
 step "Phone suite" 'npm --prefix app run test:mobile'
 
 else
-# The title the change lands on main with: --title, else the work item's title the checker passes in SDLC_TITLE.
-export SQUASH_TITLE="${title:-${SDLC_TITLE:-}}"
-if [ -n "$SQUASH_TITLE" ]; then
-  step "Squash title" 'node lathe/scripts/check-commits.ts --title "$SQUASH_TITLE"'
-elif selected "Squash title"; then
-  step "Squash title" 'echo "No title to check: pass --title \"type(scope): summary\" or set SDLC_TITLE."; exit 1'
-else
-  echo "note Squash title not checked: pass --title \"type(scope): summary\" (or set SDLC_TITLE) to check the title the change lands on main with."
-fi
-# Commits (check-commits.ts): every commit the branch adds to main is signed off and names its work item, and a work
-# item's branch is wi/<work item id> whose commits name that id; a merge batch's (conveyor-build/batch-<n> or
-# conveyor/batch-<n>) may name several. The
-# checker hands the branch and main's commit in SDLC_BRANCH and SDLC_BASE, since it checks out the tree detached; only
-# when it does not (a run by hand) are they read from git: the branch checked out, and origin/main or main. With no
-# branch to tell, the step fails. Only the nightly full run on main skips it; asked for by --only, it never skips.
+# The branch the Commits and Squash title steps check, and main's commit to check it against. The checker hands them in
+# SDLC_BRANCH and SDLC_BASE, since it checks out the tree detached; only when it does not (a run by hand) are they read
+# from git: the branch checked out, and origin/main or main. A merge batch's branch is conveyor-build/batch-<n> or
+# conveyor/batch-<n>: Conveyor's squash commits, one per work item, on main's commit.
 if [ -n "${SDLC_BRANCH:-}" ]; then
   branch="$SDLC_BRANCH" base="${SDLC_BASE:-}"
 else
@@ -110,6 +100,27 @@ else
   git rev-parse --quiet --verify "$base^{commit}" > /dev/null || base=main
 fi
 export BRANCH="$branch" BASE="$base"
+case "$branch" in conveyor-build/batch-*|conveyor/batch-*) batch=1 ;; *) batch=0 ;; esac
+# The title the change lands on main with: --title, else the work item's title the checker passes in SDLC_TITLE. A
+# batch has no one title (Conveyor's batch Job and batch-test pass none): there, each commit in BASE...HEAD is a work
+# item's squash commit, and every one's subject must carry a type.
+export SQUASH_TITLE="${title:-${SDLC_TITLE:-}}"
+if [ -n "$SQUASH_TITLE" ]; then
+  step "Squash title" 'node lathe/scripts/check-commits.ts --title "$SQUASH_TITLE"'
+elif [ "$batch" = 1 ] && [ -n "$base" ]; then
+  step "Squash title" 'node lathe/scripts/check-commits.ts --titles "$BASE...HEAD"'
+elif [ "$batch" = 1 ]; then
+  step "Squash title" 'echo "SDLC_BRANCH is set without SDLC_BASE, main'"'"'s commit to check the batch'"'"'s titles against."; exit 1'
+elif selected "Squash title"; then
+  step "Squash title" 'echo "No title to check: pass --title \"type(scope): summary\" or set SDLC_TITLE."; exit 1'
+else
+  echo "note Squash title not checked: pass --title \"type(scope): summary\" (or set SDLC_TITLE) to check the title the change lands on main with."
+fi
+# Commits (check-commits.ts): every commit the branch adds to main names its work item and is signed off. A work item's
+# branch is wi/<work item id>, whose commits name that id and are signed off by their author. A batch's commits may name
+# several work items; Conveyor's app authors its squash commits and carries the branch's sign-offs into them, so each
+# needs a sign-off, not its author's (--batch). With no branch to tell, the step fails. Only the nightly full run on
+# main skips it; asked for by --only, it never skips.
 if [ -z "$branch" ]; then
   step "Commits" 'echo "Cannot tell which branch to check: HEAD is detached and SDLC_BRANCH is not set."; exit 1'
 elif [ -z "$base" ]; then
@@ -117,11 +128,10 @@ elif [ -z "$base" ]; then
 elif [ "$branch" = main ]; then
   if selected "Commits"; then step "Commits" 'echo "On main there is no work item'"'"'s branch to check: check out wi/<id>, or set SDLC_BRANCH and SDLC_BASE."; exit 1'
   else echo "note Commits not checked: on main, not on a work item'"'"'s or a batch'"'"'s branch."; fi
+elif [ "$batch" = 1 ]; then
+  step "Commits" 'node lathe/scripts/check-commits.ts --range "$BASE...HEAD" --batch'
 else
-  case "$branch" in
-    conveyor-build/batch-*|conveyor/batch-*) step "Commits" 'node lathe/scripts/check-commits.ts --range "$BASE...HEAD"' ;;
-    *) step "Commits" 'node lathe/scripts/check-commits.ts --branch "$BRANCH" && node lathe/scripts/check-commits.ts --range "$BASE...HEAD" --work-item "${BRANCH#wi/}"' ;;
-  esac
+  step "Commits" 'node lathe/scripts/check-commits.ts --branch "$BRANCH" && node lathe/scripts/check-commits.ts --range "$BASE...HEAD" --work-item "${BRANCH#wi/}"'
 fi
 step "Lathe types" 'npm --prefix lathe run typecheck'
 step "App types" 'cd app && npx tsc --noEmit'

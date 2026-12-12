@@ -151,6 +151,21 @@ describe('LA-STD-ENGINEERING-R01-T02 a work item\'s branch is wi/<id>, and each 
     expect(commitProblems(signed(`Work-Item: ${OTHER}\nSigned-off-by: ${AUTHOR}`))).toEqual([]);
   });
 
+  it('on a batch\'s branch, takes the merge queue\'s squash commit with any well-formed sign-off, and still refuses one with none', () => {
+    const BOT = '910conveyor[bot] <362544645+910conveyor[bot]@users.noreply.github.com>';
+    const squash = (body: string) => ({ sha: 'abc', author: BOT, message: `fix: a thing\n\n${body}\n` });
+    expect(commitProblems(squash(`Work-Item: ${ID}\nAttestation: ${OTHER}\nSigned-off-by: ${AUTHOR}\nCo-authored-by: Agent <agent@example.com>`), undefined, true)).toEqual([]);
+    expect(commitProblems(squash(`Work-Item: ${ID}\nWork-Item: ${OTHER}\nSigned-off-by: ${AUTHOR}\nSigned-off-by: Else <else@example.com>`), undefined, true)).toEqual([]);
+    expect(commitProblems(squash(`Work-Item: ${ID}\nAttestation: ${OTHER}`), undefined, true)).toEqual(["no 'Signed-off-by: Name <email>'"]);
+    expect(commitProblems(squash(`Work-Item: ${ID}\nCo-authored-by: ${AUTHOR}`), undefined, true)).toEqual(["no 'Signed-off-by: Name <email>'"]);
+    for (const value of ['', 'Owner', '<owner@example.com>', 'Owner <owner>', 'Owner owner@example.com']) {
+      expect(commitProblems(squash(`Work-Item: ${ID}\nSigned-off-by: ${value}`), undefined, true), value).toEqual(["no 'Signed-off-by: Name <email>'"]);
+    }
+    expect(commitProblems(squash(`Signed-off-by: ${AUTHOR}`), undefined, true)).toEqual(["no 'Work-Item: <id>' trailer"]);
+    // Off a batch, the sign-off must still be the author's.
+    expect(commitProblems(squash(`Work-Item: ${ID}\nSigned-off-by: ${AUTHOR}`))).toEqual([`no 'Signed-off-by: ${BOT}'`]);
+  });
+
   it('takes the full ID in the subject in place of the trailer, as the commit contract allows until the trailer is written on main', () => {
     const subject = (title: string) => ({ sha: 'abc', author: AUTHOR, message: `${title}\n\nSigned-off-by: ${AUTHOR}\n` });
     expect(commitProblems(subject(`fix: a thing (${ID})`))).toEqual([]);
@@ -237,6 +252,28 @@ describe('LA-STD-ENGINEERING-R01-T03 scripts/ci.sh\'s Commits and Squash title s
     expect(ci(repo, {}, '--only', 'Commits').status).toBe(1);
   }, 60_000);
 
+  it('on a batch, takes squash commits the queue\'s app authors with the branch\'s sign-off, and refuses one with none or naming no work item', () => {
+    const repo = repoWithBranch();
+    const main = git(repo, 'rev-parse', 'main').stdout.trim();
+    const BOT = { GIT_AUTHOR_NAME: '910conveyor[bot]', GIT_AUTHOR_EMAIL: '1+910conveyor[bot]@users.noreply.github.com' };
+    const squash = (message: string) => spawnSync('git', ['commit', '--quiet', '--allow-empty', '-m', message], { cwd: repo, env: { ...GIT_ENV, ...BOT }, encoding: 'utf8' });
+    git(repo, 'switch', '--quiet', '-c', 'conveyor-build/batch-8', main);
+    squash(`fix(graph): a node keeps its place\n\nWork-Item: ${ID}\nSigned-off-by: Owner <owner@example.com>`);
+    squash(`docs: a page\n\nWork-Item: ${OTHER}\nSigned-off-by: Owner <owner@example.com>\nCo-authored-by: Agent <agent@example.com>`);
+    const batch = { SDLC_BRANCH: 'conveyor-build/batch-8', SDLC_BASE: main };
+    const passed = ci(repo, batch, '--only', 'Commits', '--only', 'Squash title');
+    expect(passed.status, passed.stdout).toBe(0);
+    expect(ci(repo, { ...batch, SDLC_BASE: 'HEAD' }, '--only', 'Commits').status).toBe(1);
+    git(repo, 'branch', 'signed');
+    squash(`feat: unsigned\n\nWork-Item: ${ID}`);
+    const unsigned = ci(repo, batch, '--only', 'Commits');
+    expect(unsigned.status).toBe(1);
+    expect(unsigned.stdout).toContain("feat: unsigned: no 'Signed-off-by: Name <email>'");
+    git(repo, 'reset', '--quiet', '--hard', 'signed');
+    squash('feat: no work item\n\nSigned-off-by: Owner <owner@example.com>');
+    expect(ci(repo, batch, '--only', 'Commits').status).toBe(1);
+  }, 60_000);
+
   it('fails on a detached HEAD with no work item, on main when asked for, and on a branch that is no work item\'s', () => {
     const repo = repoWithBranch();
     git(repo, 'switch', '--quiet', '--detach');
@@ -257,6 +294,25 @@ describe('LA-STD-ENGINEERING-R01-T03 scripts/ci.sh\'s Commits and Squash title s
     const none = ci(repo, {}, '--only', 'Squash title');
     expect(none.status).toBe(1);
     expect(none.stdout).toContain('No title to check');
+  }, 60_000);
+
+  it('on a batch with no title given, checks every squash commit\'s title, and fails on an untyped one', () => {
+    const repo = repoWithBranch();
+    const main = git(repo, 'rev-parse', 'main').stdout.trim();
+    git(repo, 'switch', '--quiet', '-c', 'conveyor/batch-9', main);
+    git(repo, 'commit', '--quiet', '--allow-empty', '-s', '--trailer', `Work-Item: ${ID}`, '-m', 'fix(graph): a node keeps its place');
+    git(repo, 'commit', '--quiet', '--allow-empty', '-s', '--trailer', `Work-Item: ${OTHER}`, '-m', 'chore: tidy');
+    const batch = { SDLC_BRANCH: 'conveyor/batch-9', SDLC_BASE: main };
+    const passed = ci(repo, batch, '--only', 'Squash title');
+    expect(passed.status, passed.stdout).toBe(0);
+    expect(ci(repo, { ...batch, SDLC_BASE: '' }, '--only', 'Squash title').status).toBe(1);
+    expect(ci(repo, { ...batch, SDLC_BASE: 'HEAD' }, '--only', 'Squash title').status).toBe(1);
+    expect(ci(repo, { ...batch, SDLC_TITLE: 'A node keeps its place' }, '--only', 'Squash title').status).toBe(1);
+    git(repo, 'commit', '--quiet', '--allow-empty', '-s', '--trailer', `Work-Item: ${ID}`, '-m', 'A node keeps its place');
+    const untyped = ci(repo, batch, '--only', 'Squash title');
+    expect(untyped.status).toBe(1);
+    expect(untyped.stdout).toContain('A node keeps its place: it opens with no type');
+    expect(ci(repo, {}, '--only', 'Squash title').status).toBe(1);
   }, 60_000);
   it('refuses an --only name that matches no step, and every check in sdlc.yaml names a step of it', () => {
     const script = readFileSync(path.join(REPO, 'scripts', 'ci.sh'), 'utf8');

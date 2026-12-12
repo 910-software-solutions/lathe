@@ -1,12 +1,16 @@
 // Each change is one work item: it is made on the branch wi/<work item id>, every commit on that branch names it in a
 // `Work-Item: <id>` trailer and is signed off by its author, and it lands on main as one squash commit whose title
-// carries a Conventional Commits type (LA-STD-ENGINEERING-R01), so each release's notes group themselves. This checks
-// them, from four places:
+// carries a Conventional Commits type (LA-STD-ENGINEERING-R01), so each release's notes group themselves. The merge
+// queue writes those squash commits on a batch's branch, authored by its app, carrying the branch's sign-offs. This
+// checks them, from four places:
 //   node lathe/scripts/check-commits.ts --message-file <file>   the commit-msg hook (.githooks/commit-msg), on main
 //   node lathe/scripts/check-commits.ts --title "<title>"       the planned squash title, from scripts/ci.sh's Squash title step
 //   node lathe/scripts/check-commits.ts --branch "<name>"       a work item's branch name, from scripts/ci.sh's Commits step
-//   node lathe/scripts/check-commits.ts --range <base>...<head> [--work-item <id>]
-//                                 every commit the branch adds, from the same step; with --work-item each must name that one
+//   node lathe/scripts/check-commits.ts --range <base>...<head> [--work-item <id> | --batch]
+//                                 every commit the branch adds, from the same step; with --work-item each must name that one,
+//                                 with --batch (a merge batch's squash commits) each must carry a sign-off, not its author's
+//   node lathe/scripts/check-commits.ts --titles <base>...<head>  every squash commit's title on a batch's branch, from
+//                                 the Squash title step
 // It prints what it refuses with its reason and exits 1 when anything is refused, 2 on a wrong call.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
@@ -55,6 +59,9 @@ export function branchProblem(branch: string): string | null {
   return 'a work item\'s branch is wi/<work item id>, the full ID in lowercase and nothing after it';
 }
 
+/** A `Signed-off-by:` value: a name and an email in angle brackets, as `git commit -s` writes it. */
+const SIGN_OFF = /^[^<>]*[^<>\s][^<>]* <[^<>\s]+@[^<>\s]+>$/;
+
 const TRAILER = /^([A-Za-z0-9][A-Za-z0-9-]*): *(.*?)\s*$/;
 
 /** A commit message's trailers: the `Key: value` lines of its last paragraph, when that paragraph is not its title.
@@ -80,9 +87,11 @@ export interface Commit {
 /** Why a commit is refused, each reason on its own: it must name its work item, and carry a `Signed-off-by:` naming its
  * author (the Developer Certificate of Origin). It names its work item in a `Work-Item:` trailer, or, until the merge
  * queue writes that trailer on main, with the full ID in its subject, as the commit contract allows during the
- * transition. On a work item's branch it must name that work item (`workItem`); on a batch's, a conflict fix names each
- * work item it touches, one trailer line each. Empty when it passes. */
-export function commitProblems(commit: Commit, workItem?: string): string[] {
+ * transition. On a work item's branch it must name that work item (`workItem`); on a batch's (`batch`), a conflict fix
+ * names each work item it touches, one trailer line each, and a squash commit the merge queue's app authors carries the
+ * sign-offs of its branch's authors, so there a commit needs at least one well-formed `Signed-off-by:`, whoever
+ * authored it. Empty when it passes. */
+export function commitProblems(commit: Commit, workItem?: string, batch = false): string[] {
   const trailers = messageTrailers(commit.message);
   const problems: string[] = [];
   const items = trailers.filter(({ key }) => key.toLowerCase() === WORK_ITEM_TRAILER.toLowerCase());
@@ -92,7 +101,9 @@ export function commitProblems(commit: Commit, workItem?: string): string[] {
   const named = [...items.map(({ value }) => value), ...(messageTitle(commit.message).match(new RegExp(WORK_ITEM_ID.source, 'g')) ?? [])];
   if (named.length === 0) problems.push(`no '${WORK_ITEM_TRAILER}: <id>' trailer`);
   else if (workItem !== undefined && !named.includes(workItem)) problems.push(`no '${WORK_ITEM_TRAILER}: ${workItem}', the branch's work item`);
-  if (!trailers.some(({ key, value }) => key === 'Signed-off-by' && value === commit.author)) problems.push(`no 'Signed-off-by: ${commit.author}'`);
+  if (batch) {
+    if (!trailers.some(({ key, value }) => key === 'Signed-off-by' && SIGN_OFF.test(value))) problems.push("no 'Signed-off-by: Name <email>'");
+  } else if (!trailers.some(({ key, value }) => key === 'Signed-off-by' && value === commit.author)) problems.push(`no 'Signed-off-by: ${commit.author}'`);
   return problems;
 }
 
@@ -106,15 +117,23 @@ function readCommits(range: string): Commit[] | string {
   });
 }
 
-function checkRange(range: string, workItem?: string): number {
+/** A batch's range holds at least its first work item's squash commit: an empty one means a wrong base, never a pass. */
+function emptyBatch(range: string, commits: Commit[]): boolean {
+  if (commits.length > 0) return false;
+  console.error(`${range} holds no commits: a batch's base is main's commit it was built on.`);
+  return true;
+}
+
+function checkRange(range: string, workItem?: string, batch = false): number {
   const commits = readCommits(range);
   if (typeof commits === 'string') {
     console.error(commits);
     return 2;
   }
+  if (batch && emptyBatch(range, commits)) return 1;
   let failed = 0;
   for (const commit of commits) {
-    const problems = commitProblems(commit, workItem);
+    const problems = commitProblems(commit, workItem, batch);
     const line = `${commit.sha.slice(0, 9)} ${messageTitle(commit.message)}`;
     if (problems.length === 0) console.log(`ok   ${line}`);
     else {
@@ -133,14 +152,42 @@ function checkRange(range: string, workItem?: string): number {
   return 1;
 }
 
+/** A batch's titles: every commit in the range is a work item's squash commit, so each subject must carry a type. */
+function checkTitles(range: string): number {
+  const commits = readCommits(range);
+  if (typeof commits === 'string') {
+    console.error(commits);
+    return 2;
+  }
+  if (emptyBatch(range, commits)) return 1;
+  let failed = 0;
+  for (const commit of commits) {
+    const title = messageTitle(commit.message);
+    const problem = titleProblem(title);
+    if (problem === null) console.log(`ok   ${commit.sha.slice(0, 9)} ${title}`);
+    else {
+      failed++;
+      console.error(`FAIL ${commit.sha.slice(0, 9)} ${title}: ${problem}`);
+    }
+  }
+  if (failed === 0) {
+    console.log(`All ${commits.length} titles carry a type.`);
+    return 0;
+  }
+  console.error(`${failed} of ${commits.length} titles carry no type (type(scope)!: summary).`);
+  return 1;
+}
+
 function main(args: string[]): number {
   const [flag, value] = args;
   if (flag === '--range' && value) {
     if (args.length === 2) return checkRange(value);
     if (args[2] === '--work-item' && args[3] && isWorkItemId(args[3]) && args.length === 4) return checkRange(value, args[3]);
-    console.error('Usage: node lathe/scripts/check-commits.ts --range <base>...<head> [--work-item <full work item id>]');
+    if (args[2] === '--batch' && args.length === 3) return checkRange(value, undefined, true);
+    console.error('Usage: node lathe/scripts/check-commits.ts --range <base>...<head> [--work-item <full work item id> | --batch]');
     return 2;
   }
+  if (flag === '--titles' && value && args.length === 2) return checkTitles(value);
   if (flag === '--branch' && value !== undefined) {
     const problem = branchProblem(value.trim());
     if (problem === null) return 0;
@@ -151,7 +198,7 @@ function main(args: string[]): number {
   if (flag === '--message-file' && value) title = messageTitle(readFileSync(value, 'utf8'));
   else if (flag === '--title' && value !== undefined) title = value.trim();
   else {
-    console.error('Usage: node lathe/scripts/check-commits.ts --message-file <file> | --title "<title>" | --branch <name> | --range <base>...<head>');
+    console.error('Usage: node lathe/scripts/check-commits.ts --message-file <file> | --title "<title>" | --branch <name> | --range <base>...<head> | --titles <base>...<head>');
     return 2;
   }
   const problem = titleProblem(title);
