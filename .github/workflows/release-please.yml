@@ -6,6 +6,12 @@
 # none either, so when a release is created this workflow calls the browser batch (e2e.yml) on the release's tag itself;
 # it never gates the release. The release commit is signed off by the Actions bot ("signoff" in the config). Nothing is
 # published to npm.
+# The release PR merges itself (Request 01a2703a: auto-release, no person merge): after release-please has opened
+# or updated it, this run squash-merges it, pinned to its head commit, as soon as GitHub reports it clean (mergeable,
+# with every check main's rules require passed), then runs release-please again, which tags the merged commit and
+# publishes the release. A push made with the built-in token starts no workflow, so this same run does both. If the PR
+# is not clean within the wait, nothing merges and the run fails, so a stuck release is seen; the next push to main tries
+# again. The same token and permissions; no App, secret or repo setting.
 name: release-please
 
 on:
@@ -16,15 +22,55 @@ permissions:
   contents: write
   pull-requests: write
 
+# One release run at a time, so two quick landings never merge or tag twice.
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
 jobs:
   release-please:
     runs-on: ubuntu-latest
     outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
+      release_created: ${{ steps.release.outputs.release_created || steps.publish.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name || steps.publish.outputs.tag_name }}
     steps:
       # googleapis/release-please-action v5.0.0, pinned by commit.
       - id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      # The open release PR (release-please's label autorelease: pending, opened by the Actions bot from its branch),
+      # merged once clean. Pinned to the head commit it saw clean, so a PR updated meanwhile is never merged unseen.
+      - id: merge
+        if: steps.release.outputs.release_created != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$REPO/pulls?state=open&base=main&per_page=100" --jq '[.[]
+            | select(.user.login == "github-actions[bot]"
+                and (.head.ref | startswith("release-please--branches--main"))
+                and any(.labels[]; .name == "autorelease: pending"))] | first | .number // empty')
+          if [ -z "$pr" ]; then echo "No release PR is open: nothing to merge."; exit 0; fi
+          state=""
+          for _ in $(seq 40); do
+            read -r state head < <(gh api "repos/$REPO/pulls/$pr" --jq '"\(.mergeable_state) \(.head.sha)"')
+            [ "$state" = clean ] && break
+            sleep 15
+          done
+          if [ "$state" != clean ]; then
+            echo "::error::Release PR #$pr is $state, not clean (mergeable with every required check passed), after 10 minutes: it was not merged."
+            exit 1
+          fi
+          gh api -X PUT "repos/$REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$head" --jq .message
+          echo "merged=true" >> "$GITHUB_OUTPUT"
+      # The merge, pushed with the built-in token, starts no run, so this run tags it and publishes the release.
+      - id: publish
+        if: steps.merge.outputs.merged == 'true'
+        # googleapis/release-please-action v5.0.0, pinned by commit.
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
