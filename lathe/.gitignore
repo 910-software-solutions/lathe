@@ -1,3 +1,5 @@
 node_modules/
 dist/
 *.tgz
+# The DuckDB baseline package, installed from the repo (package.json, file:): npm 12 refuses URL dependencies.
+!vendor/lathe-duckdb-linux-x64-baseline-*.tgz

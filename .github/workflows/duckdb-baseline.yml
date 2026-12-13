@@ -5,8 +5,10 @@
 # own build stops there with SIGILL, and checks the emulated check prints exactly what DuckDB's own build prints natively.
 # It runs when its inputs change, on any branch, and by hand. Reads only, and uses no secret, except the publish job:
 # only a run by hand on main with publish ticked creates the release lathe-duckdb-linux-x64-baseline-<version> holding
-# the package, for lathe/package.json to name by URL and integrity. A release is never replaced: the lockfile pins its
-# file, so a new build of the same version is refused, and a new DuckDB version gets a release of its own.
+# the package. Lathe takes that release's file into lathe/vendor/ unchanged and names it there (file:), with its
+# integrity in the lockfile: npm 12 refuses URL dependencies by default (allow-remote), so a plain npm ci installs only
+# a file in the repo. A release is never replaced: the lockfile pins its file, so a new build of the same version is
+# refused, and a new DuckDB version gets a release of its own.
 name: duckdb-baseline
 
 on:

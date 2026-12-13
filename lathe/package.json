@@ -27,7 +27,7 @@
     "vitest": "^4.0.0"
   },
   "optionalDependencies": {
-    "lathe-duckdb-linux-x64-baseline": "https://github.com/910-software-solutions/lathe/releases/download/lathe-duckdb-linux-x64-baseline-2.0.0-r.1/lathe-duckdb-linux-x64-baseline-2.0.0-r.1.tgz"
+    "lathe-duckdb-linux-x64-baseline": "file:vendor/lathe-duckdb-linux-x64-baseline-2.0.0-r.1.tgz"
   },
   "version": "11.2.1",
   "description": "Organize a product's lifecycle as checked, traceable records.",
