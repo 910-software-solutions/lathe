@@ -1,5 +1,12 @@
 # Changelog
 
+## [11.2.1](https://github.com/910-software-solutions/lathe/compare/v11.2.0...v11.2.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **lathe:** pin lathe-duckdb-linux-x64-baseline 2.0.0-r.1, so Lathe runs on Linux x64 CPUs without AVX2 ([808247d](https://github.com/910-software-solutions/lathe/commit/808247d4a4fac9aabe92d063c95114af995ad8fb))
+
 ## [11.2.0](https://github.com/910-software-solutions/lathe/compare/v11.1.0...v11.2.0) (2026-12-12)
 
 
