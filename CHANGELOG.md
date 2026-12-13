@@ -1,5 +1,12 @@
 # Changelog
 
+## [11.2.2](https://github.com/910-software-solutions/lathe/compare/v11.2.1...v11.2.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **lathe:** vendor the DuckDB baseline tarball in the repo, so a plain npm ci on npm 12 installs it ([5396393](https://github.com/910-software-solutions/lathe/commit/53963934588eea46fbcfcf221f073c6f9ca06017))
+
 ## [11.2.1](https://github.com/910-software-solutions/lathe/compare/v11.2.0...v11.2.1) (2026-12-13)
 
 
