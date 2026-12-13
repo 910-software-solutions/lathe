@@ -13,8 +13,5 @@
     "perf/**/*.ts",
     "scripts/**/*.ts"
   ],
-  "ignoreExportsUsedInFile": true,
-  "ignoreDependencies": [
-    "lathe-duckdb-linux-x64-baseline"
-  ]
+  "ignoreExportsUsedInFile": true
 }

@@ -3,6 +3,7 @@
 {"record_id":"LA-INT63-AD","package":"electron-builder"}
 {"record_id":"LA-PLT-ENTRY01","package":"electron"}
 {"record_id":"LA-PLT-MOD30","package":"@duckdb/node-api"}
+{"record_id":"LA-PLT-MOD30","package":"lathe-duckdb-linux-x64-baseline"}
 {"record_id":"LA-PLT-TOOL10","package":"@types/node"}
 {"record_id":"LA-PLT-TOOL10","package":"typescript"}
 {"record_id":"LA-PLT-TOOL11","package":"@types/react"}
