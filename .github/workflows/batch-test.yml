@@ -11,18 +11,35 @@
 # Conveyor also pushes conveyor/verify/<sha> to re-prove main's tip when its queue stops (stop.verify_tip); this runs
 # there too, without Commits and Squash title (main's tip has no batch range), so batch-test is also queue.yml's heavy
 # check. Reads only, and uses no secret.
+# Conveyor can also start it from main by hand (workflow_dispatch) with the batch's head commit (sha) and its batch
+# (batch: the number n of conveyor/batch-<n>, or a whole branch name such as conveyor/verify/<sha>): the run checks out
+# that commit and checks it exactly as a push of that branch would. GitHub puts a dispatched run's check run on main's
+# commit, not on sha, so its run-name (batch-test <batch> <sha>) is what names the batch it checked. The push trigger
+# stays, so a pushed batch branch still gets its batch-test check run on its own head.
 name: batch-test
+run-name: batch-test ${{ inputs.batch }} ${{ inputs.sha }}
 
 on:
   push:
     branches: ['conveyor/batch-*', 'conveyor/verify/**']
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: The batch head commit to check (40 hex)
+        required: true
+        type: string
+      batch:
+        description: The batch number n of conveyor/batch-<n>, or the whole branch name (conveyor/verify/<sha>)
+        required: true
+        type: string
 
 permissions:
   contents: read
 
-# A newer push to the same batch branch replaces the run in flight.
+# A newer push to the same batch branch, or a newer dispatch for the same batch, replaces the run in flight. Dispatches
+# all run on main, so they are grouped by their batch, not by the ref.
 concurrency:
-  group: batch-test-${{ github.ref }}
+  group: batch-test-${{ inputs.batch || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,6 +51,8 @@ jobs:
       # actions/checkout v7.0.1, pinned by commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          # The dispatched batch head, or the pushed commit.
+          ref: ${{ inputs.sha || github.sha }}
           persist-credentials: false
           # Full history and origin/main, for the batch's range.
           fetch-depth: 0
@@ -48,9 +67,15 @@ jobs:
             desktop/package-lock.json
             examples/tool-library/package-lock.json
       # sdlc.yaml's setup and every check of it, each a step of scripts/ci.sh: commits and title on a batch only (above).
+      # A dispatch runs on main, so the batch's branch comes from its batch input; a push names its own branch.
       - env:
           SDLC_BRANCH: ${{ github.ref_name }}
+          BATCH: ${{ inputs.batch }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            case "$BATCH" in */*) SDLC_BRANCH="$BATCH" ;; *) SDLC_BRANCH="conveyor/batch-$BATCH" ;; esac
+            export SDLC_BRANCH
+          fi
           batch=()
           if [[ "$SDLC_BRANCH" == conveyor/batch-* ]]; then
             SDLC_BASE=$(git merge-base origin/main HEAD) || { echo "No merge-base of origin/main and the batch head."; exit 1; }
