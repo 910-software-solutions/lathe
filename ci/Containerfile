@@ -9,8 +9,12 @@
 # points into it. No source of Lathe and no credential is in the image. Bump NODE_VERSION with .nvmrc's major.
 FROM docker.io/library/debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
+# Built for linux/amd64 and linux/arm64 (ci-image.yml), each natively; TARGETARCH (amd64 or arm64) picks the tarball
+# and its sum (https://nodejs.org/dist/v26.13.1/SHASUMS256.txt).
+ARG TARGETARCH
 ARG NODE_VERSION=26.13.1
-ARG NODE_SHA256=518674de2b621728a5e4486f5fb3b7d2900bb3cc4aa97969edaa463db99f9778
+ARG NODE_SHA256_x64=518674de2b621728a5e4486f5fb3b7d2900bb3cc4aa97969edaa463db99f9778
+ARG NODE_SHA256_arm64=80a330b35415382878df18d41afbd106ea89bfb3be0087d6608e289a14c5cc7d
 
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 PATH=/opt/node/bin:/usr/local/bin:/usr/bin:/bin \
     npm_config_cache=/work/cache/npm npm_config_update_notifier=false
@@ -19,11 +23,28 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends bash ca-certificates curl git libatomic1 python3 \
  && rm -rf /var/lib/apt/lists/*
 
-RUN curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 -o /tmp/node.tgz \
-      "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.gz" \
- && echo "${NODE_SHA256}  /tmp/node.tgz" | sha256sum --check --strict \
+RUN case "$TARGETARCH" in amd64) arch=x64 sum=$NODE_SHA256_x64 ;; arm64) arch=arm64 sum=$NODE_SHA256_arm64 ;; \
+      *) echo "no Node.js sha256 for TARGETARCH '$TARGETARCH'" >&2; exit 1 ;; esac \
+ && curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 -o /tmp/node.tgz \
+      "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${arch}.tar.gz" \
+ && echo "${sum}  /tmp/node.tgz" | sha256sum --check --strict \
  && mkdir /opt/node && tar -xzf /tmp/node.tgz -C /opt/node --strip-components=1 --no-same-owner \
  && rm /tmp/node.tgz && /opt/node/bin/node --version
+
+# npm's cache, seeded from the four lock files of setup's Install step (scripts/ci.sh: lathe, app, desktop,
+# examples/tool-library), so that npm ci on a cold machine downloads nothing they name. Filled by those same npm ci
+# runs (ELECTRON_SKIP_BINARY_DOWNLOAD as ci.sh sets it; each native package for this platform only), then kept
+# read-only under /opt/npm-seed (npm's _cacache). scripts/seed-npm.sh, which setup runs first, copies it into the
+# run's own cache (npm_config_cache) when that is not there yet, so each run writes only its own copy; npm checks each
+# tarball against the lock file's integrity hash. The lock files are a bind mount of the build context: nothing of
+# Lathe stays in the image.
+RUN --mount=type=bind,source=.,target=/work/src,rw \
+    set -eu; export HOME=/tmp/npm-home npm_config_cache=/tmp/npm-cache ELECTRON_SKIP_BINARY_DOWNLOAD=1; \
+    for dir in lathe app desktop examples/tool-library; do \
+      npm ci --prefix "/work/src/$dir" --ignore-scripts --no-audit --no-fund >/dev/null; \
+    done; \
+    mkdir /opt/npm-seed && mv /tmp/npm-cache/_cacache /opt/npm-seed/_cacache; \
+    rm -rf /tmp/npm-home /tmp/npm-cache; chmod -R a+rX /opt/npm-seed; du -sh /opt/npm-seed
 
 # /tmp points into the Job's writable /work volume (/work/tmp, made by Conveyor's checkout step): the root is read-only.
 RUN rm -rf /tmp && ln -s /work/tmp /tmp
