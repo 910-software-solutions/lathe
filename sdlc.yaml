@@ -18,10 +18,10 @@ reviewer: lathe-reviewer
 go_live: published
 merge: squash
 # The image Conveyor's batch Job runs setup and the checks in (work_items.trust: signed_pass): ci/Containerfile, built
-# and published by .github/workflows/ci-image.yml on GitHub-hosted runners (run 48650321566, on ed1bd1b0). Pinned by
-# digest only.
+# and published by .github/workflows/ci-image.yml on GitHub-hosted runners (run 49202471713, on e7d0ed0b): the multi-arch
+# index of linux/amd64 and linux/arm64, signed keyless by ci-image.yml on main. Pinned by digest only.
 batch:
-  image: ghcr.io/910-software-solutions/lathe-ci@sha256:3ebc86afbc2d6abd8638f012531ef6a9cb1f48450093c5b9902e3049a245d43c
+  image: ghcr.io/910-software-solutions/lathe-ci@sha256:1e23c5c309f8cb48769b59f338ce7b0e0170fde3492049f69c662ee279fe450f
 # The agent runs the local checks in its own workspace. The checker passes each check SDLC_BRANCH, SDLC_BASE and
 # SDLC_TITLE, which the commits and title checks read.
 checks_run_in: workspace
