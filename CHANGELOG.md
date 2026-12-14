@@ -1,5 +1,12 @@
 # Changelog
 
+## [11.3.0](https://github.com/910-software-solutions/lathe/compare/v11.2.2...v11.3.0) (2026-12-14)
+
+
+### Features
+
+* Lathe multi-arch CI image (arm64 Node 26.13.1) with seeded npm cache; DuckDB/AVX2 checks stay amd64-only ([e7d0ed0](https://github.com/910-software-solutions/lathe/commit/e7d0ed0b27cda17b0160b71ca54bb2cf55dedbaa))
+
 ## [11.2.2](https://github.com/910-software-solutions/lathe/compare/v11.2.1...v11.2.2) (2026-12-13)
 
 
