@@ -6,7 +6,7 @@
 // Why a fresh database: DuckDB checks a foreign key as each statement runs, even inside a transaction, so it refuses
 // to delete or re-key a row that another row references, even when the same transaction removes that reference
 // first. Building the new state afresh, parents before children, keeps every key real and every write atomic.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { DuckDBInstance, type DuckDBConnection } from './duckdb.ts';
 import { AGGREGATE_RULES } from '../../aggregate-rules.ts';
@@ -24,6 +24,7 @@ import { keysHold, ReadSets, trackedView } from './reads.ts';
 import type { AggregateRules, CheckedProblems, ReaderFactory, ReadView } from './rules.ts';
 import { describeKey, normalizeRow, rowKey, sortRows, type Row } from './rows.ts';
 import { applyMigrations, describeSchema, readMigrations, sqlName, type SchemaDescription } from './schema.ts';
+import { signFiles } from './file-stamps.ts';
 import { commit, DECLARATION_TABLES, Transaction, type Committed, type Tables, type TransactionHost } from './transaction.ts';
 
 export interface StoreOptions {
@@ -260,6 +261,8 @@ export class Store {
   private readonly steps: Record<string, number> | undefined;
   /** Each data file as the tables hold it: its size and modification time, by its path. */
   private signatures = new Map<string, string>();
+  /** When the files were last signed (signFiles), on the file timestamps' clock: a file changed at or after it is racy. */
+  private signedAt: bigint | null = null;
   /** Moved on whenever the current state changes: a whole build of an older one is not adopted. */
   private generation = 0;
   /** The state last built whole: the current one, unless a reload or a write changed tables since. */
@@ -502,7 +505,7 @@ export class Store {
     await this.settle();
     const folders = this.folders();
     // The files' sizes and times are taken before they are read, so a file changed while it is read reads again.
-    const signatures = signaturesOf(folders);
+    const signatures = this.sign(folders);
     // Each file is read once; the stamp's key is of the very text the rows are read from.
     const texts = await this.step('read texts', () => new Map(folders.flatMap((folder) => folder.files.map((file) => [path.join(folder.dir, file), readFileSync(path.join(folder.dir, file), 'utf8')] as const))));
     const key = validatedKey((await sharedEngine()).key, texts);
@@ -589,11 +592,18 @@ export class Store {
    * problem, as a load from scratch would, and nothing changes. A changed declaration of the product's own kinds or
    * relations, or a file of no table, loads every file afresh.
    */
+  // Signs every data file now (file-stamps.ts: racy files with their content hash) and keeps when.
+  private sign(folders: Folder[]): Map<string, string> {
+    const scan = signFiles(folders.flatMap((folder) => folder.files.map((file) => path.join(folder.dir, file))), this.signedAt);
+    this.signedAt = scan.at;
+    return scan.signatures;
+  }
+
   reload(): Promise<Reloaded> {
     return this.serial(async () => {
       await this.settle();
       const folders = this.folders();
-      const signatures = signaturesOf(folders);
+      const signatures = this.sign(folders);
       const files = [...new Set([...signatures.keys(), ...this.signatures.keys()])].filter((file) => signatures.get(file) !== this.signatures.get(file));
       if (!files.length) return { files, tables: [], full: false };
       // Files that were refused as they are now are refused again without reading them.
@@ -1120,9 +1130,11 @@ export class Store {
       const committed = await commit(tx);
       // The files it wrote are as the tables hold them, so no reload reads them again.
       const signatures = new Map(this.signatures);
-      for (const file of committed.files) {
-        const full = path.join(this.dataDir, file);
-        if (existsSync(full)) signatures.set(full, signatureOf(full));
+      const written = committed.files.map((file) => path.join(this.dataDir, file));
+      const signed = signFiles(written.filter((full) => existsSync(full)), this.signedAt).signatures;
+      for (const full of written) {
+        const signature = signed.get(full);
+        if (signature) signatures.set(full, signature);
         else signatures.delete(full);
       }
       this.signatures = signatures;
@@ -1160,24 +1172,11 @@ export class Store {
   }
 }
 
-/** A data file's size and modification time, as one string. */
-const signatureOf = (file: string): string => {
-  const info = statSync(file);
-  return `${info.size}:${info.mtimeMs}`;
-};
-
-/** Every data file of the folders, by its path, with its signature. */
 // The integrity queries of the schema, then each aggregate's rules that only the database can judge.
 function allIntegrityQueries(schema: SchemaDescription): IntegrityQuery[] {
   return [...integrityQueries(schema), ...AGGREGATE_RULES.flatMap((rules) => rules.queries ?? [])];
 }
 
-function signaturesOf(folders: Folder[]): Map<string, string> {
-  return new Map(folders.flatMap((folder) => folder.files.map((file) => {
-    const full = path.join(folder.dir, file);
-    return [full, signatureOf(full)] as const;
-  })));
-}
 
 /** Whether each changed kind holds the same IDs as before: the registry and the supertypes are as they were. */
 function sameIds(schema: SchemaDescription, before: Tables, after: Tables, changed: Iterable<string>): boolean {

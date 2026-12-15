@@ -1,0 +1,64 @@
+// When a data file has changed since the store last read it (LA-WBN-UC03-R03).
+//
+// A file's stamp is its size, mtime and ctime (nanoseconds) and inode; a stamp that differs means the file changed. A
+// stamp that is the same does not always mean the file is: the kernel takes file timestamps from a clock that advances
+// in ticks (coarse: 4 ms on the SDLC runners' spokes, Linux 6.1; finer on newer kernels and most dev machines), so two
+// writes in one tick get the same mtime and ctime, and a same-size edit then looks unchanged. As git does for a
+// "racily clean" index entry, a file whose mtime is at or after the time of the scan that last read it could have been
+// written again in that same tick after the scan: its stamp can't vouch for it, so its signature carries its content
+// hash, and a later write in the tick shows as a change. The scan's time is read from the same clock the timestamps
+// come from (a file written for the purpose), so the rule is exact; only files touched in the tick of a scan pay for
+// a hash.
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+/** The fs calls a scan makes (tests replace them). */
+export type FileReader = {
+  stat(file: string): { size: bigint; mtimeNs: bigint; ctimeNs: bigint; ino: bigint };
+  read(file: string): Buffer;
+  /** Now, on the clock file timestamps are taken from. */
+  now(): bigint;
+};
+
+let clockFile: string | undefined;
+// The file timestamps' clock: the mtime of a file written now.
+function fileClock(): bigint {
+  if (!clockFile) {
+    const dir = mkdtempSync(path.join(tmpdir(), 'lathe-clock-'));
+    clockFile = path.join(dir, 'now');
+    process.once('exit', () => rmSync(dir, { recursive: true, force: true }));
+  }
+  writeFileSync(clockFile, '');
+  return statSync(clockFile, { bigint: true }).mtimeNs;
+}
+
+export const nodeFiles: FileReader = {
+  stat: (file) => statSync(file, { bigint: true }),
+  read: (file) => readFileSync(file),
+  now: fileClock,
+};
+
+/** A scan's signatures of files, by path, and the time it ran (on the timestamps' clock). */
+export type Scan = { at: bigint; signatures: Map<string, string> };
+
+/**
+ * Signs the files now: size, mtime, ctime and inode, and, for a file whose mtime is at or after `since` (the time of
+ * the scan that last read the files) or this scan's own time, its content hash too. Two signatures of a file differ
+ * when it changed; they can also differ when it didn't (a racy file signed with its hash once, without it the next
+ * time), which costs a re-read and never misses a change.
+ */
+export function signFiles(files: Iterable<string>, since: bigint | null, reader: FileReader = nodeFiles): Scan {
+  const at = reader.now();
+  const signatures = new Map<string, string>();
+  for (const file of files) {
+    const info = reader.stat(file);
+    let signature = `${info.size}:${info.mtimeNs}:${info.ctimeNs}:${info.ino}`;
+    if (info.mtimeNs >= at || (since !== null && info.mtimeNs >= since)) {
+      signature += `:${createHash('sha256').update(reader.read(file)).digest('hex')}`;
+    }
+    signatures.set(file, signature);
+  }
+  return { at, signatures };
+}
