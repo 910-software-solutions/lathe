@@ -19,6 +19,8 @@ set -u
 cd "$(dirname "$0")/.."
 result="${CI_RESULT:-ci-result.md}"
 logs="${CI_LOGS:-ci-logs}"
+# How much of a failed step's log is printed (its last lines).
+FAIL_LINES="${CI_FAIL_LINES:-500}"
 mkdir -p "$logs"
 export ELECTRON_SKIP_BINARY_DOWNLOAD=1
 
@@ -58,8 +60,15 @@ step() {
   rows+=("| $name | $code | $((SECONDS - start))s |")
   if [ $code -ne 0 ]; then
     failed=1
-    echo "FAIL $name (exit $code), last lines of $log:"
-    tail -20 "$log"
+    # The step's own output is the failure's record (a runner, a CI log): enough of it that a test's whole diff is
+    # there, bounded so a runaway log can't flood the caller.
+    local lines; lines=$(wc -l < "$log")
+    if [ "$lines" -le "$FAIL_LINES" ]; then
+      echo "FAIL $name (exit $code), $log:"
+    else
+      echo "FAIL $name (exit $code), last $FAIL_LINES of $lines lines of $log:"
+    fi
+    tail -n "$FAIL_LINES" "$log"
     # A browser suite prints its measures after its summary, so the tests that failed are listed here on their own.
     grep -E '^[[:space:]]+([0-9]+ (failed|flaky)$|\[[^]]+\] › )' "$log" | sort -u | head -80
     first_errors "$log"
