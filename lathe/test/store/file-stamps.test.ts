@@ -6,6 +6,7 @@ import { signFiles, type FileReader } from '../../src/platform/data/file-stamps.
 // A filesystem whose clock advances in coarse ticks: every write in a tick gets that tick's mtime and ctime.
 function coarseFs() {
   let tick = 1_000_000_000n;
+  let clockOk = true;
   const files = new Map<string, { text: string; mtimeNs: bigint }>();
   const reads: string[] = [];
   const reader: FileReader = {
@@ -14,12 +15,13 @@ function coarseFs() {
       return { size: BigInt(Buffer.byteLength(f.text)), mtimeNs: f.mtimeNs, ctimeNs: f.mtimeNs, ino: 7n };
     },
     read: (file) => { reads.push(file); return Buffer.from(files.get(file)!.text); },
-    now: () => tick,
+    now: (): bigint | null => (clockOk ? tick : null),
   };
   return {
     reader, reads,
     write: (file: string, text: string) => files.set(file, { text, mtimeNs: tick }),
     nextTick: () => { tick += 4_000_000n; },
+    breakClock: () => { clockOk = false; },
   };
 }
 
@@ -58,5 +60,21 @@ describe('LA-WBN-UC03-R03-T03 a same-size edit in the timestamp tick of the last
     fs.write('q.jsonl', '{"title":"B"}');
     fs.nextTick();
     expect(signFiles(['q.jsonl'], second.at, fs.reader).signatures.get('q.jsonl')).not.toBe(second.signatures.get('q.jsonl'));
+  });
+
+  it('trusts no stamp when the timestamps\' clock can\'t be read: every file is hashed, and a same-tick edit still shows', () => {
+    const fs = coarseFs();
+    fs.write('q.jsonl', '{"title":"A"}');
+    fs.nextTick();
+    fs.nextTick();
+    fs.breakClock();
+    const first = signFiles(['q.jsonl'], null, fs.reader);
+    expect(first.at).toBeNull();
+    expect(fs.reads).toEqual(['q.jsonl']);
+    fs.write('q.jsonl', '{"title":"B"}');
+    const second = signFiles(['q.jsonl'], first.at, fs.reader);
+    expect(second.signatures.get('q.jsonl')).not.toBe(first.signatures.get('q.jsonl'));
+    fs.write('q.jsonl', '{"title":"B"}');
+    expect(signFiles(['q.jsonl'], second.at, fs.reader).signatures.get('q.jsonl')).toBe(second.signatures.get('q.jsonl'));
   });
 });

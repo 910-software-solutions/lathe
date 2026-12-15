@@ -21,6 +21,7 @@ result="${CI_RESULT:-ci-result.md}"
 logs="${CI_LOGS:-ci-logs}"
 # How much of a failed step's log is printed (its last lines).
 FAIL_LINES="${CI_FAIL_LINES:-500}"
+[[ $FAIL_LINES =~ ^[0-9]+$ ]] || FAIL_LINES=500
 mkdir -p "$logs"
 export ELECTRON_SKIP_BINARY_DOWNLOAD=1
 

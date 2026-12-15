@@ -8,7 +8,8 @@
 // written again in that same tick after the scan: its stamp can't vouch for it, so its signature carries its content
 // hash, and a later write in the tick shows as a change. The scan's time is read from the same clock the timestamps
 // come from (a file written for the purpose), so the rule is exact; only files touched in the tick of a scan pay for
-// a hash.
+// a hash. The data folders are assumed local: a network filesystem stamps files with its server's clock. Where the
+// clock can't be read (no writable temporary folder), no stamp is trusted: every file is signed with its hash.
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,20 +19,25 @@ import path from 'node:path';
 export type FileReader = {
   stat(file: string): { size: bigint; mtimeNs: bigint; ctimeNs: bigint; ino: bigint };
   read(file: string): Buffer;
-  /** Now, on the clock file timestamps are taken from. */
-  now(): bigint;
+  /** Now, on the clock file timestamps are taken from; null when it can't be read (then every file is hashed). */
+  now(): bigint | null;
 };
 
 let clockFile: string | undefined;
-// The file timestamps' clock: the mtime of a file written now.
-function fileClock(): bigint {
-  if (!clockFile) {
-    const dir = mkdtempSync(path.join(tmpdir(), 'lathe-clock-'));
-    clockFile = path.join(dir, 'now');
-    process.once('exit', () => rmSync(dir, { recursive: true, force: true }));
+// The file timestamps' clock: the mtime of a file written now; null when no file can be written for it.
+function fileClock(): bigint | null {
+  try {
+    if (!clockFile) {
+      const dir = mkdtempSync(path.join(tmpdir(), 'lathe-clock-'));
+      clockFile = path.join(dir, 'now');
+      process.once('exit', () => rmSync(dir, { recursive: true, force: true }));
+    }
+    writeFileSync(clockFile, '');
+    return statSync(clockFile, { bigint: true }).mtimeNs;
+  } catch {
+    clockFile = undefined;
+    return null;
   }
-  writeFileSync(clockFile, '');
-  return statSync(clockFile, { bigint: true }).mtimeNs;
 }
 
 export const nodeFiles: FileReader = {
@@ -40,8 +46,8 @@ export const nodeFiles: FileReader = {
   now: fileClock,
 };
 
-/** A scan's signatures of files, by path, and the time it ran (on the timestamps' clock). */
-export type Scan = { at: bigint; signatures: Map<string, string> };
+/** A scan's signatures of files, by path, and the time it ran (on the timestamps' clock; null when unknown). */
+export type Scan = { at: bigint | null; signatures: Map<string, string> };
 
 /**
  * Signs the files now: size, mtime, ctime and inode, and, for a file whose mtime is at or after `since` (the time of
@@ -51,11 +57,13 @@ export type Scan = { at: bigint; signatures: Map<string, string> };
  */
 export function signFiles(files: Iterable<string>, since: bigint | null, reader: FileReader = nodeFiles): Scan {
   const at = reader.now();
+  // No clock, now or at the last scan: no stamp can vouch for its file, so every file is hashed. Never the reverse.
+  const trustNone = at === null;
   const signatures = new Map<string, string>();
   for (const file of files) {
     const info = reader.stat(file);
     let signature = `${info.size}:${info.mtimeNs}:${info.ctimeNs}:${info.ino}`;
-    if (info.mtimeNs >= at || (since !== null && info.mtimeNs >= since)) {
+    if (trustNone || info.mtimeNs >= at || (since !== null && info.mtimeNs >= since)) {
       signature += `:${createHash('sha256').update(reader.read(file)).digest('hex')}`;
     }
     signatures.set(file, signature);
