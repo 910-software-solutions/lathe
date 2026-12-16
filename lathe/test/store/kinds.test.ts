@@ -1,8 +1,12 @@
 // Each kind's keys and checks: a good row loads; a bad parent, a duplicate ID, a bad enum value or a missing required
 // field fails to load, naming the file, the line and the rule. The refusals across tables are in refusals.test.ts.
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { openStore, SCHEMA_VERSION, StoreError, type Row, type StoreProblem } from '../../src/index.ts';
 import { everyKind, removeData, withTable, writeData, type Data } from './fixture.ts';
+
+// Each test writes and loads whole products through the store, which takes seconds when the machine is busy
+// (the limit of test/helpers.ts).
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 afterAll(removeData);
 

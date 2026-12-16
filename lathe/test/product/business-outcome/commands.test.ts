@@ -17,7 +17,7 @@ import { runCommand, runQuery } from '../../../src/platform/commands/run.ts';
 import { StoreError } from '../../../src/platform/data/problems.ts';
 import { openStore, type Store } from '../../../src/platform/data/store.ts';
 import { closeStores, handleApi } from '../../../src/server/api.ts';
-import { writeData, type Data } from '../../store/fixture.ts';
+import { writeData, type Data } from '../../helpers.ts';
 
 const open: Store[] = [];
 afterEach(async () => {

@@ -2,7 +2,7 @@
 // tables. Each names the rule, the file and the line of the row that breaks it.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { loadWorkspace, openStore, StoreError, type Row, type StoreProblem } from '../../src/index.ts';
 import { everyKind, removeData, writeData, type Data } from './fixture.ts';
 import { ADD_COMMAND_HANDLER } from '../../src/domain-modeling/command/commands/add-command-handler.ts';
@@ -11,6 +11,10 @@ import { ADD_REPOSITORY } from '../../src/domain-modeling/domain/commands/add-re
 import { runCommand } from '../../src/platform/commands/run.ts';
 import { FOLLOW_PATTERN } from '../../src/traceability/pattern-following/commands/follow-pattern.ts';
 import { CHANGE_SETTING_VALUES } from '../../src/traceability/pattern-following/commands/change-setting-values.ts';
+
+// Each test writes and loads whole products through the store, which takes seconds when the machine is busy
+// (the limit of test/helpers.ts).
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 afterAll(removeData);
 

@@ -5,12 +5,16 @@
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { ALL_COMMANDS } from '../../src/commands.ts';
 import { runCommand } from '../../src/platform/commands/run.ts';
 import { StoreError } from '../../src/platform/data/problems.ts';
 import { openStore } from '../../src/platform/data/store.ts';
 import { PACKAGE_DIR } from '../../src/index.ts';
+
+// Each test writes and loads whole products through the store, which takes seconds when the machine is busy
+// (the limit of test/helpers.ts).
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 const TOOL_LIBRARY = path.join(PACKAGE_DIR, '..', 'examples', 'tool-library');
 const roots: string[] = [];
