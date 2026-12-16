@@ -25,6 +25,12 @@ batch:
 # The agent runs the local checks in its own workspace. The checker passes each check SDLC_BRANCH, SDLC_BASE and
 # SDLC_TITLE, which the commits and title checks read.
 checks_run_in: workspace
+# proof: signed and runner_passes (John 2026-12-15): agents run every check remotely (sdlc-check --where cloud) and
+# finish with a full signed run, runs_in: batch checks included (they run on the runners' spokes). Check locally
+# takes only a signed pass; a full sdlc-agent-runner item pass counts (Cockpit 01a277d7, Conveyor 01a275c3) and
+# stands in for the batch Job on a one-item batch. Rollback: remove both lines (proof falls back to local).
+proof: signed
+runner_passes: true
 setup: scripts/seed-npm.sh && scripts/ci.sh --only "Node 26" --only Install
 # Checked locally (lifecycle v1): where DuckDB runs natively, every check below passes (scripts/ci.sh). On a host whose
 # CPU lacks AVX2, where DuckDB 2 does not run, a quick local run of the checks touched by the change passes (types,
