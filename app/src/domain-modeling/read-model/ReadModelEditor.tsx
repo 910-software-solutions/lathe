@@ -15,7 +15,7 @@ import { addressOf } from '../../views/address';
 import { READ_MODEL_FIELDS } from './fields.generated';
 import { useNextReadModelId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 import { kindWord } from '../../product/meta-model/reads';
 
 // The Read model editor (LA-MOD-A10): the actions on a record of a read model, each sending one of the aggregate's own
@@ -145,6 +145,7 @@ type Mode = { mode: 'view' } | { mode: 'change' } | { mode: 'add'; kind: Inside 
 
 /** A record of the read model with its actions; a form or the remove question shows in place of its page. */
 export function ReadModelEditor({ index, page, children }: { index: RecordIndex; page: ReadModelPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>({ mode: 'view' });

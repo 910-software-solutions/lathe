@@ -12,7 +12,7 @@ import { addressOf } from '../../views/address';
 import { ENTRY_POINT_FIELDS } from './fields.generated';
 import { useNextEntryPointId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 
 // The Entry point editor (LA-TEC-A20): the actions on an entry point, each sending one of the aggregate's own commands,
 // POST /api/entry-point/<command>, and nothing else. Edit sends Change an entry point with only what changed; Remove
@@ -38,6 +38,7 @@ type Mode = 'view' | 'change' | 'remove';
 
 /** The entry point with its actions; the form or the remove question shows in place of its page. */
 export function EntryPointEditor({ index, page, children }: { index: RecordIndex; page: EntryPointPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const [mode, setMode] = useState<Mode>('view');
   const toolbar = useRef<HTMLDivElement>(null);

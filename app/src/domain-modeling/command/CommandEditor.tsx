@@ -15,7 +15,7 @@ import { addressOf } from '../../views/address';
 import { COMMAND_FIELDS } from './fields.generated';
 import { useNextCommandId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 import { kindWord, addedUnder } from '../../product/meta-model/reads';
 
 // The Command editor (LA-MOD-A8): the actions on a record of a command, each sending one of the aggregate's own
@@ -154,6 +154,7 @@ type Mode = { mode: 'view' } | { mode: 'change' } | { mode: 'add'; kind: Inside 
 
 /** A record of the command with its actions; a form or the remove question shows in place of its page. */
 export function CommandEditor({ index, page, children }: { index: RecordIndex; page: CommandPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>({ mode: 'view' });

@@ -13,7 +13,7 @@ import { addressOf } from '../../views/address';
 import { EXTENSION_RECORD_FIELDS } from './fields.generated';
 import { useNextExtensionRecordId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 
 // The Extension record editor (LA-PRD-A19): the actions on a record of a product's own kind, each sending one of the
 // aggregate's own commands, POST /api/extension-record/<command>, and nothing else. Its fields are its kind's
@@ -67,6 +67,7 @@ type Mode = 'view' | 'change' | 'remove';
 
 /** The record with its actions; the form or the remove question shows in place of its page. */
 export function ExtensionRecordEditor({ index, page, children }: { index: RecordIndex; page: ExtensionRecordPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const [mode, setMode] = useState<Mode>('view');
   const toolbar = useRef<HTMLDivElement>(null);

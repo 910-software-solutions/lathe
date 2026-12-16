@@ -14,7 +14,7 @@ import { AddGuaranteeForm } from '../guarantee/GuaranteeEditor';
 import { LIBRARY_FIELDS } from './fields.generated';
 import { useNextLibraryId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 
 // The Library editor (LA-MOD-A26): the actions on a library, each sending one of the aggregate's own commands,
 // POST /api/library/<command>, and nothing else. Edit sends Change a library with only what changed; Add opens the Guarantee
@@ -36,6 +36,7 @@ type Mode = 'view' | 'change' | 'add' | 'remove';
 
 /** A library with its actions; the form or the remove question shows in place of its page. */
 export function LibraryEditor({ index, page, children }: { index: RecordIndex; page: LibraryPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const [mode, setMode] = useState<Mode>('view');
   const toolbar = useRef<HTMLDivElement>(null);

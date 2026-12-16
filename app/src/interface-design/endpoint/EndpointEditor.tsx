@@ -14,7 +14,7 @@ import { addressOf } from '../../views/address';
 import { ENDPOINT_FIELDS } from './fields.generated';
 import { useNextEndpointId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 import { kindWord } from '../../product/meta-model/reads';
 
 // The Endpoint editor (LA-IXD-A13): the actions on a record of an endpoint, each sending one of the aggregate's own
@@ -123,6 +123,7 @@ type Mode = { mode: 'view' } | { mode: 'change' } | { mode: 'add'; kind: Exclude
 
 /** A record of the endpoint with its actions; a form or the remove question shows in place of its page. */
 export function EndpointEditor({ index, page, children }: { index: RecordIndex; page: EndpointPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>({ mode: 'view' });

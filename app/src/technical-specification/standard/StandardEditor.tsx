@@ -13,7 +13,7 @@ import { addressOf } from '../../views/address';
 import { STANDARD_FIELDS } from './fields.generated';
 import { useNextStandardId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 import { kindWord, addedUnder } from '../../product/meta-model/reads';
 
 // The Standard editor (LA-TEC-A3): the actions on a record of a standard, each sending one of the aggregate's own
@@ -100,6 +100,7 @@ type Mode = { mode: 'view' } | { mode: 'change' } | { mode: 'add'; kind: Exclude
 
 /** A record of the standard with its actions; a form or the remove question shows in place of its page. */
 export function StandardEditor({ index, page, children }: { index: RecordIndex; page: StandardPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>({ mode: 'view' });

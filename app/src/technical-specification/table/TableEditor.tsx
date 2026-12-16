@@ -12,7 +12,7 @@ import { addressOf } from '../../views/address';
 import { TABLE_FIELDS } from './fields.generated';
 import { useNextTableId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 
 // The Table editor (LA-TEC-A18): the actions on a table, each sending one of the aggregate's own commands,
 // POST /api/table/<command>, and nothing else. Edit sends Change a table with only what changed (its keys as the whole
@@ -49,6 +49,7 @@ type Mode = 'view' | 'change' | 'move' | 'remove';
 
 /** The table with its actions; a form or the remove question shows in place of its page. */
 export function TableEditor({ index, page, children }: { index: RecordIndex; page: TablePage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>('view');

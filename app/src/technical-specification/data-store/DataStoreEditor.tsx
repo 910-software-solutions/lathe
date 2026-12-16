@@ -11,7 +11,7 @@ import { addressOf } from '../../views/address';
 import { DATA_STORE_FIELDS } from './fields.generated';
 import { useNextDataStoreId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 import { NameProviderForm } from '../../traceability/provision/ProviderForm';
 
 // The Data store editor (LA-TEC-A23): the actions on a data store, each sending one of the aggregate's own commands,
@@ -32,6 +32,7 @@ type Mode = 'view' | 'change' | 'remove' | 'provider';
 
 /** The data store with its actions; the form or the remove question shows in place of its page. */
 export function DataStoreEditor({ index, page, children }: { index: RecordIndex; page: DataStorePage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>('view');

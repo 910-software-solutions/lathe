@@ -13,7 +13,7 @@ import { addressOf } from '../../views/address';
 import { DOMAIN_EVENT_FIELDS } from './fields.generated';
 import { useNextDomainEventId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 import { kindWord } from '../../product/meta-model/reads';
 
 // The Domain event editor (LA-MOD-A7): the actions on a domain event or its event type, each sending one of the
@@ -69,6 +69,7 @@ type Mode = { mode: 'view' } | { mode: 'change' } | { mode: 'add' } | { mode: 'r
 
 /** A record of the domain event with its actions; a form or the remove question shows in place of its page. */
 export function DomainEventEditor({ index, page, children }: { index: RecordIndex; page: DomainEventPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>({ mode: 'view' });

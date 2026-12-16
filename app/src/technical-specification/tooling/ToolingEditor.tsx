@@ -12,7 +12,7 @@ import { addressOf } from '../../views/address';
 import { TOOLING_FIELDS } from './fields.generated';
 import { useNextToolingId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 
 // The Tooling editor (LA-TEC-A21): the actions on a tooling record, each sending one of the aggregate's own commands,
 // POST /api/tooling/<command>, and nothing else. Edit sends Change a tooling record with only what changed; Remove
@@ -34,6 +34,7 @@ type Mode = 'view' | 'change' | 'remove';
 
 /** The tooling record with its actions; the form or the remove question shows in place of its page. */
 export function ToolingEditor({ index, page, children }: { index: RecordIndex; page: ToolingPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const [mode, setMode] = useState<Mode>('view');
   const toolbar = useRef<HTMLDivElement>(null);

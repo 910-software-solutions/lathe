@@ -15,7 +15,7 @@ import { addressOf } from '../../views/address';
 import { AGGREGATE_FIELDS } from './fields.generated';
 import { useNextAggregateId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 import { kindWord, addedUnder } from '../../product/meta-model/reads';
 
 // The Aggregate editor (LA-MOD-A6): the actions on a record of an aggregate, each sending one of the aggregate's own
@@ -148,6 +148,7 @@ type Mode = { mode: 'view' } | { mode: 'change' } | { mode: 'add'; kind: Inside 
 
 /** A record of the aggregate with its actions; a form or the remove question shows in place of its page. */
 export function AggregateEditor({ index, page, children }: { index: RecordIndex; page: AggregatePage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>({ mode: 'view' });

@@ -14,7 +14,7 @@ import { AddGuaranteeForm } from '../guarantee/GuaranteeEditor';
 import { GENERATED_COMPONENT_FIELDS } from './fields.generated';
 import { useNextGeneratedComponentId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 
 // The Generated component editor (LA-MOD-A25): the actions on a generated component, each sending one of the aggregate's own commands,
 // POST /api/generated-component/<command>, and nothing else. Edit sends Change a generated component with only what changed; Add opens the Guarantee
@@ -36,6 +36,7 @@ type Mode = 'view' | 'change' | 'add' | 'remove';
 
 /** A generated component with its actions; the form or the remove question shows in place of its page. */
 export function GeneratedComponentEditor({ index, page, children }: { index: RecordIndex; page: GeneratedComponentPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const [mode, setMode] = useState<Mode>('view');
   const toolbar = useRef<HTMLDivElement>(null);

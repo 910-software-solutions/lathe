@@ -13,7 +13,7 @@ import { addressOf } from '../../views/address';
 import { USE_CASE_FIELDS } from './fields.generated';
 import { stepsOf, useNextId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 import { kindWord, addedUnder } from '../../product/meta-model/reads';
 
 // The Use case editor (LA-UCS-A11): the actions on a record of a use case, each sending one of the aggregate's own
@@ -43,6 +43,7 @@ const stepsOfUseCase = (useCase: UseCasePage): StepOnPage[] => useCase.flows.fla
 
 /** A record of the use case with its actions; a form or the remove question shows in place of its page. */
 export function UseCaseEditor({ index, useCase, id, kind, children }: { index: RecordIndex; useCase: UseCasePage; id: string; kind: UseCaseKind; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const [mode, setMode] = useState<Mode>({ mode: 'view' });
   const toolbar = useRef<HTMLDivElement>(null);

@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
+import { cancelBackToActions } from '../src/edit/back-to-actions';
 import { resetExpanded } from '../src/components/TreeList';
 
 // jsdom has no EventSource or scrolling; the app uses both.
@@ -51,6 +52,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // A form closed in a test leaves its focus watch running for up to 10 s; it must not outlive the test's document.
+  cancelBackToActions();
   if (typeof window !== 'undefined') cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
