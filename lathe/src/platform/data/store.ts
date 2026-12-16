@@ -24,10 +24,12 @@ import { keysHold, ReadSets, trackedView } from './reads.ts';
 import type { AggregateRules, CheckedProblems, ReaderFactory, ReadView } from './rules.ts';
 import { describeKey, normalizeRow, rowKey, sortRows, type Row } from './rows.ts';
 import { applyMigrations, describeSchema, readMigrations, sqlName, type SchemaDescription } from './schema.ts';
-import { signFiles } from './file-stamps.ts';
+import { nodeFiles, signFiles, type FileReader } from './file-stamps.ts';
 import { commit, DECLARATION_TABLES, Transaction, type Committed, type Tables, type TransactionHost } from './transaction.ts';
 
 export interface StoreOptions {
+  /** How the store reads its data files' stamps and texts (file-stamps.ts; tests fake a coarse clock). */
+  files?: FileReader;
   /** The data folder, in place of the one lathe.config.json names (default data/ at the root). */
   dataDir?: string;
   /**
@@ -196,6 +198,7 @@ export async function openStore(root: string, options: StoreOptions = {}): Promi
   try {
     const { instance, baseSchema } = await sharedEngine();
     store = new Store(instance, await instance.connect(), baseSchema, dataDir, beside, options.steps);
+    if (options.files) store.files = options.files;
   } catch (error) {
     live--;
     throw error;
@@ -280,6 +283,9 @@ export class Store {
   private readonly readerReads = new ReadSets<ReaderFactory>();
   /** Each read model's reader over the current state, made when a query first asks and kept until a table it read changes. */
   private readonly readers = new Map<ReaderFactory, unknown>();
+
+  /** The file stamps' reader (StoreOptions.files). */
+  files: FileReader = nodeFiles;
 
   constructor(instance: DuckDBInstance, connection: DuckDBConnection, baseSchema: SchemaDescription, dataDir: string, latheDataDir: string | null, steps?: Record<string, number>) {
     this.instance = instance;
@@ -595,7 +601,7 @@ export class Store {
   // Signs every data file now (file-stamps.ts: racy files with their content hash, and files the last scan signed with
   // theirs checked again) and keeps when. `signatures` are compared with this.signatures; `keep` replaces them.
   private sign(folders: Folder[]): { signatures: Map<string, string>; keep: Map<string, string> } {
-    const scan = signFiles(folders.flatMap((folder) => folder.files.map((file) => path.join(folder.dir, file))), this.signedAt, undefined, this.signatures);
+    const scan = signFiles(folders.flatMap((folder) => folder.files.map((file) => path.join(folder.dir, file))), this.signedAt, this.files, this.signatures);
     this.signedAt = scan.at;
     return scan;
   }
@@ -614,11 +620,17 @@ export class Store {
       }
       // Files that were refused as they are now are refused again without reading them.
       const key = [...signatures].map(([file, signature]) => `${file}:${signature}`).join('\n');
-      if (this.refused?.key === key) throw this.refused.error;
+      if (this.refused?.key === key) {
+        this.signatures = refusedSignatures(signatures, files);
+        throw this.refused.error;
+      }
       try {
         return await this.reloadFiles(folders, signatures, files);
       } catch (error) {
-        if (error instanceof StoreError) this.refused = { key, error };
+        if (error instanceof StoreError) {
+          this.refused = { key, error };
+          this.signatures = refusedSignatures(signatures, files);
+        }
         throw error;
       }
     });
@@ -778,7 +790,8 @@ export class Store {
           // The files as they are refused: a reload of them as they are refuses again without building them.
           this.refused = { key: [...signatures].map(([file, signature]) => `${file}:${signature}`).join('\n'), error };
           this.tables = this.builtWhole.tables;
-          this.signatures = this.builtWhole.signatures;
+          this.signatures = refusedSignatures(signatures, [...new Set([...signatures.keys(), ...this.builtWhole.signatures.keys()])]
+            .filter((file) => signatures.get(file) !== this.builtWhole.signatures.get(file)));
           // The database was left holding the state last built whole.
           this.becameWhole('all');
           return true;
@@ -1137,7 +1150,7 @@ export class Store {
       // The files it wrote are as the tables hold them, so no reload reads them again.
       const signatures = new Map(this.signatures);
       const written = committed.files.map((file) => path.join(this.dataDir, file));
-      const signed = signFiles(written.filter((full) => existsSync(full)), this.signedAt).signatures;
+      const signed = signFiles(written.filter((full) => existsSync(full)), this.signedAt, this.files).signatures;
       for (const full of written) {
         const signature = signed.get(full);
         if (signature) signatures.set(full, signature);
@@ -1255,4 +1268,16 @@ function foreignKeyMessage(
     .map((ref, i) => ({ ref, mine: row[fk.columns[i]], theirs: parent[ref] }))
     .filter((d) => d.ref !== target.primaryKey[0] && d.mine !== d.theirs);
   return `${tableName} ${key}: its ${fk.table} ${id} has ${differ.map((d) => `${d.ref} ${JSON.stringify(d.theirs ?? null)}`).join(', ')}, but it gives ${differ.map((d) => `${fk.columns[fk.references.indexOf(d.ref)]} ${JSON.stringify(d.mine)}`).join(', ')}`;
+}
+
+/**
+ * The signatures a store keeps after a refusal: those of the files as they were read, except the files that changed
+ * since the state the store still holds, which keep none, so that every later reload reads them again until one is
+ * accepted. Keeping the last good state's signatures instead (as before) made a file written back to that state look
+ * unchanged when the write fell in the timestamp tick of the refused one: the refusal then never lifted.
+ */
+function refusedSignatures(signatures: Map<string, string>, changed: Iterable<string>): Map<string, string> {
+  const kept = new Map(signatures);
+  for (const file of changed) kept.delete(file);
+  return kept;
 }
