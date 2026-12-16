@@ -1,5 +1,13 @@
 # Changelog
 
+## [11.3.1](https://github.com/910-software-solutions/lathe/compare/v11.3.0...v11.3.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **app:** backToActions' focus watch can be cancelled, and each test cancels any left running ([a504bf5](https://github.com/910-software-solutions/lathe/commit/a504bf580d3858c91e4be181a9ffa5fc4229a751))
+* **store:** a data file changed within the timestamp tick of the last scan is reloaded (git's racily-clean rule) ([85b8766](https://github.com/910-software-solutions/lathe/commit/85b8766ab9cc8dc073c038bfd73a66770b06453b))
+
 ## [11.3.0](https://github.com/910-software-solutions/lathe/compare/v11.2.2...v11.3.0) (2026-12-14)
 
 
