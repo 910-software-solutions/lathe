@@ -13,7 +13,7 @@ import { addressOf } from '../../views/address';
 import { VIEW_FIELDS } from './fields.generated';
 import { useNextViewId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 import { kindWord, addedUnder } from '../../product/meta-model/reads';
 
 // The View editor (LA-IXD-A12): the actions on a record of a view, each sending one of the aggregate's own commands,
@@ -109,6 +109,7 @@ type Mode = { mode: 'view' } | { mode: 'change' } | { mode: 'add'; kind: Exclude
 
 /** A record of the view with its actions; a form or the remove question shows in place of its page. */
 export function ViewEditor({ index, page, children }: { index: RecordIndex; page: ViewPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>({ mode: 'view' });

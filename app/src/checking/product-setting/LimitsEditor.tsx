@@ -7,7 +7,7 @@ import { PRODUCT_SETTING_FIELDS } from './fields.generated';
 import { useAnnounce } from '../../shell/commands';
 import { type RecordIndex } from '../../exploring/record-summaries/record-index';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 
 // The Limits editor (LA-CHK-A2): Set limits, the Product setting aggregate's one command, POST
 // /api/product-setting/set-limits, and nothing else. The form starts at the limits the product has now (its own or the
@@ -22,6 +22,7 @@ const FIELDS: FieldSpec[] = formFields(PRODUCT_SETTING_FIELDS['/api/product-sett
 
 /** The product's limits with Set limits; the form shows in their place while it is open. */
 export function LimitsEditor({ index, limits, children }: { index: RecordIndex; limits: Limits; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const [open, setOpen] = useState(false);
   const toolbar = useRef<HTMLDivElement>(null);

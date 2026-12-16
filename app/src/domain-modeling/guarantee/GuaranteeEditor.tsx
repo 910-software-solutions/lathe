@@ -14,7 +14,7 @@ import { addressOf } from '../../views/address';
 import { GUARANTEE_FIELDS } from './fields.generated';
 import { useNextGuaranteeId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 import { kindWord } from '../../product/meta-model/reads';
 
 // The Guarantee editor (LA-MOD-A24): the actions on a guarantee or one of its tests, each sending one of the
@@ -89,6 +89,7 @@ type Mode = { mode: 'view' } | { mode: 'change' } | { mode: 'add' } | { mode: 'r
 
 /** A record of the guarantee with its actions; a form or the remove question shows in place of its page. */
 export function GuaranteeEditor({ index, page, children }: { index: RecordIndex; page: GuaranteePage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>({ mode: 'view' });

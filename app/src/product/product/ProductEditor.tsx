@@ -16,7 +16,7 @@ import { INTERFACE_FIELDS } from '../interface/fields.generated';
 import { PRODUCT_FIELDS } from './fields.generated';
 import { useNextProductId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 
 // The Product editor (LA-PRD-A1): the actions on a product, an open question or an interface, each sending one of the
 // aggregate's own commands, POST /api/product/<command>, and nothing else. On the product: Edit sends Change a product
@@ -121,6 +121,7 @@ export function ProductEditor({ index, page, id, kind, children }: {
   kind: ProductRecordKind;
   children: (actions: DeclarationActions | null) => ReactNode;
 }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const [mode, setMode] = useState<Mode>({ mode: 'view' });
   const toolbar = useRef<HTMLDivElement>(null);

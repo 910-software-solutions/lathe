@@ -15,7 +15,7 @@ import { AddUseCaseForm } from '../../use-cases/use-case/UseCaseEditor';
 import { JOURNEY_FIELDS } from './fields.generated';
 import { useNextJourneyId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 import { kindWord, addedUnder } from '../../product/meta-model/reads';
 
 // The Journey editor (LA-PRD-A25): the actions on a record of a journey, each sending one of the aggregate's own
@@ -117,6 +117,7 @@ const nextPosition = (page: JourneyPage) => Math.max(0, ...(page.paths.find((p) 
 
 /** A record of the journey with its actions; a form or the remove question shows in place of its page. */
 export function JourneyEditor({ index, page, children }: { index: RecordIndex; page: JourneyPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>({ mode: 'view' });

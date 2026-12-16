@@ -14,7 +14,7 @@ import { addressOf } from '../../views/address';
 import { VALUE_OBJECT_FIELDS } from './fields.generated';
 import { useNextValueObjectId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 import { kindWord } from '../../product/meta-model/reads';
 
 // The Value object editor (LA-MOD-A9): the actions on a record of a value object, each sending one of the aggregate's
@@ -121,6 +121,7 @@ type Mode = { mode: 'view' } | { mode: 'change' } | { mode: 'add'; kind: Inside 
 
 /** A record of the value object with its actions; a form or the remove question shows in place of its page. */
 export function ValueObjectEditor({ index, page, children }: { index: RecordIndex; page: ValueObjectPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>({ mode: 'view' });

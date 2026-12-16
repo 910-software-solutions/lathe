@@ -12,7 +12,7 @@ import { addressOf } from '../../views/address';
 import { UI_COMPONENT_FIELDS } from './fields.generated';
 import { useNextUiComponentId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 
 // The UI component editor (LA-IXD-A15): the actions on a UI component, each sending one of the aggregate's own
 // commands, POST /api/ui-component/<command>, and nothing else. Edit sends Change a UI component with only what
@@ -40,6 +40,7 @@ type Mode = 'view' | 'change' | 'remove';
 
 /** The UI component with its actions; the form or the remove question shows in place of its page. */
 export function UiComponentEditor({ index, page, children }: { index: RecordIndex; page: UiComponentPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const [mode, setMode] = useState<Mode>('view');
   const toolbar = useRef<HTMLDivElement>(null);

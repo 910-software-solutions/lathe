@@ -15,7 +15,7 @@ import { addressOf } from '../../views/address';
 import { DOMAIN_FIELDS } from './fields.generated';
 import { useNextDomainId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 import { kindWord, addedUnder } from '../../product/meta-model/reads';
 
 // The Domain editor (LA-MOD-A4): the actions on a record of a domain, each sending one of the aggregate's own commands,
@@ -167,6 +167,7 @@ type Mode = { mode: 'view' } | { mode: 'change' } | { mode: 'add'; kind: Inside 
 
 /** A record of the domain with its actions; a form or the remove question shows in place of its page. */
 export function DomainEditor({ index, page, children }: { index: RecordIndex; page: DomainPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>({ mode: 'view' });

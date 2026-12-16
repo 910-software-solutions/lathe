@@ -14,7 +14,7 @@ import { addressOf } from '../../views/address';
 import { SPECIFICATION_FIELDS } from './fields.generated';
 import { useNextSpecificationId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 import { kindWord } from '../../product/meta-model/reads';
 
 // The Specification editor (LA-MOD-A5): the actions on a record of a specification, each sending one of the
@@ -88,6 +88,7 @@ type Mode = { mode: 'view' } | { mode: 'change' } | { mode: 'add'; kind: Inside 
 
 /** A record of the specification with its actions; a form or the remove question shows in place of its page. */
 export function SpecificationEditor({ index, page, children }: { index: RecordIndex; page: SpecificationPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>({ mode: 'view' });

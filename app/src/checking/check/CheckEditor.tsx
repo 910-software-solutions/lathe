@@ -11,7 +11,7 @@ import { useAnnounce } from '../../shell/commands';
 import { useSpaces } from '../../shell/spaces';
 import { type RecordIndex } from '../../exploring/record-summaries/record-index';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 
 // The Check editor (LA-CHK-A1): the actions on a product's own check, each sending one of the aggregate's own commands,
 // POST /api/check/<command>, and nothing else. Edit sends Change a check with only what changed; Remove asks first and
@@ -32,6 +32,7 @@ type Mode = 'view' | 'change' | 'remove';
 
 /** A product's own check with its actions; the form or the remove question shows in place of its page. Lathe's show none. */
 export function CheckEditor({ index, page, children }: { index: RecordIndex; page: CheckPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>('view');

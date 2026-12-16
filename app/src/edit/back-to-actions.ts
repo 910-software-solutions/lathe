@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
 
 // After a record's form or its remove question closes, the focus goes back to the actions that opened it (the record's
 // Change toolbar, or a section's), scrolled into view in the card, where the form was opened. The write reloads the data,
@@ -22,7 +22,7 @@ export function cancelBackToActions() {
  * Puts the focus back on the toolbar the form was opened from, in view: `label` its accessible name, `toolbar` the one
  * drawn when the form opened, if the caller holds it. Returns how to stop the watch (its timer and its listeners).
  */
-export function backToActions(label: string, toolbar?: RefObject<HTMLElement | null>): () => void {
+function backToActions(label: string, toolbar?: RefObject<HTMLElement | null>): () => void {
   const find = () => (toolbar?.current?.isConnected ? toolbar.current : document.querySelector<HTMLElement>(`[role="toolbar"][aria-label="${CSS.escape(label)}"]`));
   let placed: HTMLElement | null = null;
   const place = () => {
@@ -61,4 +61,17 @@ export function backToActions(label: string, toolbar?: RefObject<HTMLElement | n
   };
   timer = setTimeout(watch, 0);
   return end;
+}
+
+/**
+ * backToActions for a component: the watch it starts stops when the component unmounts (a page left, a record
+ * changed) or when it starts another, so none outlives what it puts the focus back for.
+ */
+export function useBackToActions(): (label: string, toolbar?: RefObject<HTMLElement | null>) => void {
+  const cancel = useRef<(() => void) | null>(null);
+  useEffect(() => () => { cancel.current?.(); cancel.current = null; }, []);
+  return useCallback((label: string, toolbar?: RefObject<HTMLElement | null>) => {
+    cancel.current?.();
+    cancel.current = backToActions(label, toolbar);
+  }, []);
 }

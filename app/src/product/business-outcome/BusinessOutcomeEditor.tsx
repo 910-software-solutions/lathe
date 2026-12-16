@@ -11,7 +11,7 @@ import { addressOf } from '../../views/address';
 import { BUSINESS_OUTCOME_FIELDS } from './fields.generated';
 import { useNextBusinessOutcomeId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 
 // The Business outcome editor (LA-PRD-A16): the actions on an outcome, each sending one of the aggregate's own
 // commands, POST /api/business-outcome/<command>, and nothing else. Edit sends Change a business outcome with only what
@@ -38,6 +38,7 @@ type Mode = 'view' | 'change' | 'remove';
 
 /** The outcome with its actions; the form or the remove question shows in place of its page. */
 export function BusinessOutcomeEditor({ index, page, children }: { index: RecordIndex; page: BusinessOutcomePage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const [mode, setMode] = useState<Mode>('view');
   const toolbar = useRef<HTMLDivElement>(null);

@@ -9,7 +9,7 @@ import { RuleMark } from '../../specs/PatternParts';
 import { addressOf } from '../../views/address';
 import { FollowButton, FollowingForm, RowActions, type FollowingMode } from './FollowingEditor';
 import { useFollowers } from './reads';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 import { TableScroll } from '../../components/TableScroll';
 
 // A pattern's followers on the Pattern page (LA-TRC-A3's sections of LA-V122, /<id>): Followed by on the pattern's page
@@ -84,6 +84,7 @@ function FollowingDomainSection({ index, page, d, setMode }: { index: RecordInde
 
 /** Each domain that follows the pattern, with its followers' values and its standing per rule; and Follow. */
 export function FollowedBy({ index, page }: { index: RecordIndex; page: PatternPage }) {
+  const backToActions = useBackToActions();
   const patternId = page.pattern.id;
   const read = useFollowers(patternId, index);
   const [mode, setMode] = useState<FollowingMode>({ mode: 'view' });

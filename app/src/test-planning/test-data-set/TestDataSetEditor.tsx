@@ -10,7 +10,7 @@ import { addressOf } from '../../views/address';
 import { TEST_DATA_SET_FIELDS } from './fields.generated';
 import { useNextTestDataSetId } from './reads';
 import '../../edit/edit.css';
-import { backToActions } from '../../edit/back-to-actions';
+import { useBackToActions } from '../../edit/back-to-actions';
 
 // The Test data set editor (LA-TST-A17): the actions on a test data set, each sending one of the aggregate's own
 // commands, POST /api/test-data-set/<command>, and nothing else. Edit sends Change a test data set with only what
@@ -27,6 +27,7 @@ type Mode = 'view' | 'change' | 'remove';
 
 /** The test data set with its actions; the form or the remove question shows in place of its page. */
 export function TestDataSetEditor({ index, page, children }: { index: RecordIndex; page: TestDataSetPage; children: ReactNode }) {
+  const backToActions = useBackToActions();
   const writer = useWriter();
   const announce = useAnnounce();
   const [mode, setMode] = useState<Mode>('view');
