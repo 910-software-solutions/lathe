@@ -77,4 +77,39 @@ describe('LA-WBN-UC03-R03-T03 a same-size edit in the timestamp tick of the last
     fs.write('q.jsonl', '{"title":"B"}');
     expect(signFiles(['q.jsonl'], second.at, fs.reader).signatures.get('q.jsonl')).toBe(second.signatures.get('q.jsonl'));
   });
+
+  it('keeps a file written in the tick of a scan unchanged once the tick has passed, reading it once more, then judges it by its stamp alone', () => {
+    // The racy file was signed with its hash; a later scan that no longer finds it racy must not count the hash's
+    // absence as a change (the batch failure of 01a279ed: every file written in the tick of the first load reloaded).
+    const fs = coarseFs();
+    fs.write('q.jsonl', '{"title":"A"}');
+    const first = signFiles(['q.jsonl'], null, fs.reader);
+    fs.nextTick();
+    const second = signFiles(['q.jsonl'], first.at, fs.reader, first.keep);
+    expect(second.signatures.get('q.jsonl')).toBe(first.keep.get('q.jsonl'));
+    fs.nextTick();
+    fs.reads.length = 0;
+    const third = signFiles(['q.jsonl'], second.at, fs.reader, second.keep);
+    expect(third.signatures.get('q.jsonl')).toBe(second.keep.get('q.jsonl'));
+    expect(fs.reads).toEqual(['q.jsonl']);
+    fs.nextTick();
+    fs.reads.length = 0;
+    const fourth = signFiles(['q.jsonl'], third.at, fs.reader, third.keep);
+    expect(fourth.signatures.get('q.jsonl')).toBe(third.keep.get('q.jsonl'));
+    expect(fs.reads).toEqual([]);
+  });
+
+  it('sees a same-size edit made in the tick of a scan when the next scan comes after the tick, and keeps seeing it changed only once', () => {
+    const fs = coarseFs();
+    fs.write('q.jsonl', '{"title":"Burst 1"}');
+    const first = signFiles(['q.jsonl'], null, fs.reader);
+    fs.write('q.jsonl', '{"title":"Burst 2"}');
+    fs.nextTick();
+    fs.nextTick();
+    const second = signFiles(['q.jsonl'], first.at, fs.reader, first.keep);
+    expect(second.signatures.get('q.jsonl')).not.toBe(first.keep.get('q.jsonl'));
+    fs.nextTick();
+    const third = signFiles(['q.jsonl'], second.at, fs.reader, second.keep);
+    expect(third.signatures.get('q.jsonl')).toBe(second.keep.get('q.jsonl'));
+  });
 });

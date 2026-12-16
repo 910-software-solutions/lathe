@@ -505,7 +505,7 @@ export class Store {
     await this.settle();
     const folders = this.folders();
     // The files' sizes and times are taken before they are read, so a file changed while it is read reads again.
-    const signatures = this.sign(folders);
+    const signatures = this.sign(folders).keep;
     // Each file is read once; the stamp's key is of the very text the rows are read from.
     const texts = await this.step('read texts', () => new Map(folders.flatMap((folder) => folder.files.map((file) => [path.join(folder.dir, file), readFileSync(path.join(folder.dir, file), 'utf8')] as const))));
     const key = validatedKey((await sharedEngine()).key, texts);
@@ -592,20 +592,26 @@ export class Store {
    * problem, as a load from scratch would, and nothing changes. A changed declaration of the product's own kinds or
    * relations, or a file of no table, loads every file afresh.
    */
-  // Signs every data file now (file-stamps.ts: racy files with their content hash) and keeps when.
-  private sign(folders: Folder[]): Map<string, string> {
-    const scan = signFiles(folders.flatMap((folder) => folder.files.map((file) => path.join(folder.dir, file))), this.signedAt);
+  // Signs every data file now (file-stamps.ts: racy files with their content hash, and files the last scan signed with
+  // theirs checked again) and keeps when. `signatures` are compared with this.signatures; `keep` replaces them.
+  private sign(folders: Folder[]): { signatures: Map<string, string>; keep: Map<string, string> } {
+    const scan = signFiles(folders.flatMap((folder) => folder.files.map((file) => path.join(folder.dir, file))), this.signedAt, undefined, this.signatures);
     this.signedAt = scan.at;
-    return scan.signatures;
+    return scan;
   }
 
   reload(): Promise<Reloaded> {
     return this.serial(async () => {
       await this.settle();
       const folders = this.folders();
-      const signatures = this.sign(folders);
-      const files = [...new Set([...signatures.keys(), ...this.signatures.keys()])].filter((file) => signatures.get(file) !== this.signatures.get(file));
-      if (!files.length) return { files, tables: [], full: false };
+      const scan = this.sign(folders);
+      const files = [...new Set([...scan.signatures.keys(), ...this.signatures.keys()])].filter((file) => scan.signatures.get(file) !== this.signatures.get(file));
+      const signatures = scan.keep;
+      // Unchanged: the kept signatures stand for the same files, now with no hash where the scan vouched for one again.
+      if (!files.length) {
+        this.signatures = signatures;
+        return { files, tables: [], full: false };
+      }
       // Files that were refused as they are now are refused again without reading them.
       const key = [...signatures].map(([file, signature]) => `${file}:${signature}`).join('\n');
       if (this.refused?.key === key) throw this.refused.error;

@@ -46,27 +46,55 @@ export const nodeFiles: FileReader = {
   now: fileClock,
 };
 
-/** A scan's signatures of files, by path, and the time it ran (on the timestamps' clock; null when unknown). */
-export type Scan = { at: bigint | null; signatures: Map<string, string> };
+/**
+ * A scan's signatures of files, by path, and the time it ran (on the timestamps' clock; null when unknown).
+ * `signatures` is what to compare with the previous scan's kept signatures: equal strings mean an unchanged file.
+ * `keep` is what to keep for the next scan: the same, except that a file the previous scan signed with its hash, which
+ * this scan read again and found unchanged and which is no longer racy, is kept by its stamp alone, so that it is not
+ * read again on every later scan.
+ */
+export type Scan = { at: bigint | null; signatures: Map<string, string>; keep: Map<string, string> };
 
 /**
  * Signs the files now: size, mtime, ctime and inode, and, for a file whose mtime is at or after `since` (the time of
  * the scan that last read the files) or this scan's own time, its content hash too. Two signatures of a file differ
- * when it changed; they can also differ when it didn't (a racy file signed with its hash once, without it the next
- * time), which costs a re-read and never misses a change.
+ * when it changed; they can also differ when it didn't (a file signed with its hash where the previous scan, without
+ * a readable clock, could not tell), which costs a re-read and never misses a change.
+ *
+ * `previous` is the previous scan's kept signatures. A file the previous scan signed with its hash and whose stamp
+ * has not changed since is read again even when it is no longer racy, since its stamp alone can't show an edit made
+ * in that scan's tick: when its content is the same, its signature is the previous one (unchanged), and it is kept by
+ * its stamp from now on; when it differs, it shows as changed.
  */
-export function signFiles(files: Iterable<string>, since: bigint | null, reader: FileReader = nodeFiles): Scan {
+export function signFiles(files: Iterable<string>, since: bigint | null, reader: FileReader = nodeFiles, previous?: ReadonlyMap<string, string>): Scan {
   const at = reader.now();
   // No clock, now or at the last scan: no stamp can vouch for its file, so every file is hashed. Never the reverse.
   const trustNone = at === null;
   const signatures = new Map<string, string>();
+  const keep = new Map<string, string>();
+  const hashOf = (file: string): string => createHash('sha256').update(reader.read(file)).digest('hex');
   for (const file of files) {
     const info = reader.stat(file);
-    let signature = `${info.size}:${info.mtimeNs}:${info.ctimeNs}:${info.ino}`;
+    const stamp = `${info.size}:${info.mtimeNs}:${info.ctimeNs}:${info.ino}`;
+    const before = previous?.get(file);
+    const vouchedBefore = before !== undefined && before.startsWith(`${stamp}:`) ? before.slice(stamp.length + 1) : undefined;
     if (trustNone || info.mtimeNs >= at || (since !== null && info.mtimeNs >= since)) {
-      signature += `:${createHash('sha256').update(reader.read(file)).digest('hex')}`;
+      const signature = `${stamp}:${hashOf(file)}`;
+      signatures.set(file, signature);
+      keep.set(file, signature);
+    } else if (vouchedBefore !== undefined) {
+      const hash = hashOf(file);
+      if (hash === vouchedBefore) {
+        signatures.set(file, before!);
+        keep.set(file, stamp);
+      } else {
+        signatures.set(file, `${stamp}:${hash}`);
+        keep.set(file, `${stamp}:${hash}`);
+      }
+    } else {
+      signatures.set(file, stamp);
+      keep.set(file, stamp);
     }
-    signatures.set(file, signature);
   }
-  return { at, signatures };
+  return { at, signatures, keep };
 }
